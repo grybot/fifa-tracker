@@ -34,7 +34,7 @@ export default async function GatePage({
         <div className="gate-sub">WC26 Office Tote &middot; Members Only</div>
         <form className="gate-form" method="post" action="/gate/submit" aria-describedby={hasError ? "gate-error" : undefined}>
           <input type="hidden" name="next" value={next} />
-          <label htmlFor="passphrase" className="sr-only" style={{ position: "absolute", left: "-9999px" }}>
+          <label htmlFor="passphrase" className="sr-only">
             Shared passphrase
           </label>
           <input

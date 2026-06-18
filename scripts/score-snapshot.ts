@@ -45,6 +45,26 @@ async function main() {
   const pid = new Map(participants.map((p) => [p.slug, p.id]));
   const run = await prisma.syncRun.create({ data: { ranAt: new Date(), provider: "seed-snapshot", status: "success", engineVersion: "p3" } });
 
+  // Persist the bonus actuals we scored against so BonusActual is the single
+  // source of truth and stays consistent with these scores (the UI reads it). A
+  // prior /api/sync test may have left unrelated values; overwrite them here.
+  const teamIdByName = new Map(teams.map((t) => [t.name, t.id]));
+  const bonusRows: { key: string; team?: string | null; name?: string | null }[] = [
+    { key: "HIGHEST_SCORING", team: snapshot.highestScoringTeam },
+    { key: "WORST", team: snapshot.worstTeam },
+    { key: "BEST_THIRD", team: snapshot.bestThird },
+    { key: "TOP_SCORER", name: snapshot.topScorer },
+  ];
+  for (const b of bonusRows) {
+    const teamId = b.team ? (teamIdByName.get(b.team) ?? null) : null;
+    const notes = b.team ?? b.name ?? null;
+    await prisma.bonusActual.upsert({
+      where: { key: b.key },
+      update: { teamId, playerId: null, notes, decidedAt: notes ? run.ranAt : null },
+      create: { key: b.key, teamId, notes, decidedAt: notes ? run.ranAt : null },
+    });
+  }
+
   for (const s of scored) {
     const participantId = pid.get(s.slug)!;
     await prisma.participantScore.upsert({

@@ -51,7 +51,7 @@ export function SearchJumpToMe({
           onQueryChange(e.target.value);
         }}
       />
-      <label className="sr-only" htmlFor="company-filter" style={{ position: "absolute", left: "-9999px" }}>
+      <label className="sr-only" htmlFor="company-filter">
         Filter by company
       </label>
       <select
