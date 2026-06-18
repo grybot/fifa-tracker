@@ -30,10 +30,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
-      # Pin npm to match the version that generated package-lock.json so
-      # `npm ci` reads the lockfile identically (avoids transitive dedupe drift).
+      # Pin npm to the version in package.json's "packageManager" field so
+      # `npm ci` reads the lockfile identically across local/CI/Railway
+      # (avoids transitive dedupe drift between npm majors).
       - run: npm install -g npm@11.12.1
       - run: npm --version
       - run: npm ci

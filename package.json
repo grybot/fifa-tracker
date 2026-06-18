@@ -2,6 +2,10 @@
   "name": "fifa-tracker",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "npm@11.12.1",
+  "engines": {
+    "npm": ">=11"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
