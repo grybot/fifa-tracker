@@ -317,10 +317,17 @@ best-3rd are **provisional** (`BonusActual.provisional`) and labelled "live, not
   **`getEvents(matchId)`** (goal detail for scorers / penalty classification), plus capability
   flags `{hasScorers, hasStandings, hasGoalDetail}` so the engine disables a specific bonus rather
   than computing it wrong when a provider lacks data.
-- **Primary:** API-Football (api-sports.io) — verified to cover WC 2026 (`league=1, season=2026`):
-  live fixtures+scores, goal events, group standings, top-scorers. **A PAID tier is required**
-  (free = 100 req/day + 10 req/min and gates current-season live data) — see §12/§15. **Hard
-  prerequisite:** confirm on the actual account that `season=2026` live data returns before build.
+- **Primary:** API-Football (api-sports.io) — covers WC 2026 (`league=1, season=2026`): live
+  fixtures+scores, goal events, group standings, top-scorers. **Free tier (100 req/day, 10
+  req/min) is the plan** — only 3–4 matches/day, so a budget well under 100/day is realistic.
+  **Hard prerequisite to verify before build:** that the *free* tier actually returns
+  `season=2026` **live** data (some free plans gate current-season/live coverage independent of
+  request count) — this, not the request count, is the real risk.
+- **Request budget (≤100/day):** poll `fixtures?live=all` (one call returns all in-play matches) on
+  a throttled ~10-min cadence **only** during live windows (a match LIVE or within ~15 min of
+  kickoff); refresh `standings` / `topscorers` / per-match `events` **only when a match transitions
+  to FINISHED** (~3–4/day). Worst case ≈ 60 live polls + ~12 post-match calls ≈ **~70/day**.
+  Skip-ticks when idle cost zero calls; if a day approaches the cap, widen the live cadence.
 - **Fallback:** football-data.org **cannot** serve scorers/standings on its free tier → on
   fallback, fixtures/scores continue and **bonuses degrade gracefully** (per capability flags).
   (Re-evaluate SportMonks/TheStatsAPI only if a real bonus-capable fallback is needed.)
@@ -417,8 +424,9 @@ the organizer out-of-band (we don't store emails).
   (11 Jun–19 Jul 2026) is within Greek summer time → **fixed UTC+3, no DST transition** (still use
   `Europe/Athens` in the UI). Railway cron is UTC; an every-5-min schedule is offset-agnostic.
 - **Cost:** an always-on small web + small Postgres + idle-most-of-the-time cron sits in Railway's
-  low tier; the dominant variable cost is the **paid sports-API tier**. Confirm the Railway plan
-  covers a ~5-week always-on service so the pool doesn't go dark mid-tournament.
+  low tier; the sports API runs on the **free tier** (§9), so Railway is essentially the only cost.
+  Confirm the Railway plan covers a ~5-week always-on service so the pool doesn't go dark
+  mid-tournament.
 
 ## 13. Risks & mitigations
 
@@ -426,7 +434,7 @@ the organizer out-of-band (we don't store emails).
 |---|---|
 | Extraction misreads of knockout picks (no checksum yet, high-value) | Double-key + diff; deferred per-stage validation; 10% spot-check (§6) |
 | Compensating misreads net to right total | Synthetic group/bonus subtotal cross-check + per-match Pts diff (§6/§10) |
-| Paid API tier mandatory / quota | Confirm `season=2026` live on the plan before build; one consolidated poll/tick; skip when idle |
+| Free-tier coverage of `season=2026` live data | Verify before build (the real risk, not the count); engineer ≤100 req/day via live-only throttled polling + post-match refresh + skip-when-idle |
 | Fallback provider can't do bonuses | Capability flags; bonuses degrade gracefully on fallback |
 | PDF↔API team-name mismatch at runtime | Map by API team ID; normalized alias map; runtime guard surfaces unmapped teams |
 | Best-thirds / disciplinary tie-breaks | In-app FIFA ranking; flag drawing-of-lots / disciplinary gaps; seed official if needed |
@@ -439,8 +447,8 @@ the organizer out-of-band (we don't store emails).
 
 ## 14. Open questions / assumptions
 
-1. **Sports API key/budget** — moved to a hard prerequisite (§15 step 0); confirm paid tier +
-   `season=2026` live coverage.
+1. **Sports API** — free tier is the plan (low match volume). Hard prerequisite (§15 step 0):
+   verify the *free* tier returns `season=2026` **live** fixtures/events/standings/topscorers.
 2. **Shared-gate passphrase** — confirm you want the default-on gate (recommended) vs fully open.
 3. ~~Pre-tournament FIFA ranking~~ — **resolved:** already in the template (`db_fifarank`).
 4. **Exact participant count** — pinned from the full p2–3 extraction; assume the snapshot field
@@ -448,8 +456,8 @@ the organizer out-of-band (we don't store emails).
 
 ## 15. Implementation order (delivery is full-stack)
 
-0. **Prereq:** obtain paid API-Football key; verify WC-2026 (`league=1, season=2026`) live
-   fixtures + events + standings + top-scorers actually return.
+0. **Prereq:** create a free API-Football key; verify WC-2026 (`league=1, season=2026`) live
+   fixtures + events + standings + top-scorers actually return on the *free* tier (the real risk).
 1. Scaffold: Next.js + Prisma + Railway Postgres; two enums + full schema + migrations; CI with a
    mocked `ResultsProvider`; `/api/health`.
 2. **Seed extraction** (Claude): reference (teams/groups/72 fixtures + FIFA ranks + frozen actuals)
