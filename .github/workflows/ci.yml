@@ -30,8 +30,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
+      # Pin npm to match the version that generated package-lock.json so
+      # `npm ci` reads the lockfile identically (avoids transitive dedupe drift).
+      - run: npm install -g npm@11.12.1
+      - run: npm --version
       - run: npm ci
       - run: npx prisma migrate deploy
       - run: npm run lint
