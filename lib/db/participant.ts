@@ -84,6 +84,40 @@ export type ParticipantCard = {
   rivalsAvailable: { slug: string; name: string }[];
 };
 
+export type CardSummary = {
+  slug: string;
+  name: string;
+  rank: number;
+  total: number;
+  groupPts: number;
+  knockoutPts: number;
+  bonusPts: number;
+};
+
+/** Lightweight totals for the head-to-head picker — no grids, just the numbers. */
+export async function getCardSummary(slug: string): Promise<CardSummary | null> {
+  const p = await prisma.participant.findUnique({
+    where: { slug },
+    select: {
+      slug: true,
+      displayName: true,
+      score: {
+        select: { rank: true, total: true, groupPts: true, knockoutPts: true, bonusPts: true },
+      },
+    },
+  });
+  if (!p || !p.score) return null;
+  return {
+    slug: p.slug,
+    name: p.displayName,
+    rank: p.score.rank,
+    total: p.score.total,
+    groupPts: p.score.groupPts,
+    knockoutPts: p.score.knockoutPts,
+    bonusPts: p.score.bonusPts,
+  };
+}
+
 const TIER_LABEL: Record<Tier, string> = {
   R32: "Round of 32",
   R16: "Round of 16",
