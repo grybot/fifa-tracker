@@ -22,7 +22,8 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "seed:validate": "tsx scripts/validate-seed.ts",
-    "seed:load": "prisma db seed"
+    "seed:load": "prisma db seed",
+    "score:validate": "tsx scripts/validate-engine.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
