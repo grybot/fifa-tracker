@@ -1,0 +1,321 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { prisma } from "@/lib/prisma";
+import { groupPoints } from "@/lib/scoring/group";
+import { TIER_POINTS } from "@/lib/scoring/tiers";
+import { BONUS_POINTS } from "@/lib/scoring/bonus";
+import { prizesByRank, ENTRY_FEE } from "@/lib/prizes";
+import { rankTitle, ifItEndedNow } from "@/lib/quirk";
+import { flagForCode } from "@/lib/flags";
+import type { Tier } from "@/lib/seed/schema";
+import { TIERS } from "@/lib/seed/schema";
+
+export type GroupResult = "exact" | "outcome" | "miss" | "pending";
+
+export type GroupRow = {
+  matchNo: number;
+  home: string;
+  away: string;
+  homeFlag: string | null;
+  awayFlag: string | null;
+  homeCode: string | null;
+  awayCode: string | null;
+  predHome: number;
+  predAway: number;
+  actualHome: number | null;
+  actualAway: number | null;
+  status: string;
+  result: GroupResult;
+  pts: number;
+};
+
+export type KnockoutState = "banked" | "alive" | "busted" | "pending";
+
+export type KnockoutPickView = { team: string; flag: string | null; code: string | null; state: KnockoutState };
+export type KnockoutTier = { tier: Tier; label: string; pointsEach: number; picks: KnockoutPickView[] };
+
+export type BonusKey = "TOP_SCORER" | "BEST_THIRD" | "HIGHEST_SCORING" | "WORST";
+export type BonusEntry = {
+  key: BonusKey;
+  label: string;
+  myPick: string | null;
+  myPickFlag: string | null;
+  actual: string | null;
+  actualFlag: string | null;
+  hit: boolean | null; // null = not yet decided
+  pts: number;
+};
+
+export type CardHeader = {
+  rank: number;
+  prevRank: number | null;
+  total: number;
+  groupPts: number;
+  knockoutPts: number;
+  bonusPts: number;
+  title: string;
+  prize: number;
+  refund: boolean;
+  /** Refund value (entry fee) when on the refund seat, else 0. */
+  refundValue: number;
+  ifItEndedNow: string;
+  /** Points behind the 10th-place (last paid) seat; 0 if in the money. */
+  distanceToCutoff: number;
+  inTheMoney: boolean;
+};
+
+export type GroupSummary = {
+  rows: GroupRow[];
+  played: number;
+  biggestHit: GroupRow | null;
+  biggestMiss: GroupRow | null;
+};
+
+export type ParticipantCard = {
+  slug: string;
+  name: string;
+  company: string | null;
+  fieldSize: number;
+  header: CardHeader;
+  group: GroupSummary;
+  knockout: KnockoutTier[];
+  knockoutStarted: boolean;
+  bonus: BonusEntry[];
+  rivalsAvailable: { slug: string; name: string }[];
+};
+
+const TIER_LABEL: Record<Tier, string> = {
+  R32: "Round of 32",
+  R16: "Round of 16",
+  QF: "Quarter-finals",
+  SF: "Semi-finals",
+  FINALIST: "Finalists",
+  CHAMPION: "Champion",
+};
+
+const BONUS_LABEL: Record<BonusKey, string> = {
+  TOP_SCORER: "Top Scorer",
+  BEST_THIRD: "Best 3rd Place",
+  HIGHEST_SCORING: "Highest-Scoring Team",
+  WORST: "Worst Team",
+};
+
+type BonusActuals = {
+  topScorer: string | null;
+  bestThird: string | null;
+  highestScoringTeam: string | null;
+  worstTeam: string | null;
+};
+
+/**
+ * Resolve the settled bonus actuals. The live-sync path populates the BonusActual
+ * table (key → notes = team/player name); the seed-snapshot path leaves it empty
+ * and scores from a reference JSON instead. Prefer the table, fall back to the
+ * snapshot file so the card stays consistent with whatever produced the scores.
+ */
+async function resolveBonusActuals(): Promise<BonusActuals> {
+  const rows = await prisma.bonusActual.findMany();
+  if (rows.length > 0) {
+    const byKey = new Map(rows.map((r) => [r.key, r.notes ?? null]));
+    return {
+      topScorer: byKey.get("TOP_SCORER") ?? null,
+      bestThird: byKey.get("BEST_THIRD") ?? null,
+      highestScoringTeam: byKey.get("HIGHEST_SCORING") ?? null,
+      worstTeam: byKey.get("WORST") ?? null,
+    };
+  }
+  try {
+    const file = path.join(process.cwd(), "prisma/seed/reference/bonus_actuals_snapshot.json");
+    const snap = JSON.parse(readFileSync(file, "utf8")) as Partial<BonusActuals>;
+    return {
+      topScorer: snap.topScorer ?? null,
+      bestThird: snap.bestThird ?? null,
+      highestScoringTeam: snap.highestScoringTeam ?? null,
+      worstTeam: snap.worstTeam ?? null,
+    };
+  } catch {
+    return { topScorer: null, bestThird: null, highestScoringTeam: null, worstTeam: null };
+  }
+}
+
+function classifyGroup(
+  pred: { home: number; away: number },
+  actual: { home: number; away: number } | null,
+): { result: GroupResult; pts: number } {
+  if (!actual) return { result: "pending", pts: 0 };
+  const pts = groupPoints(pred, actual);
+  if (pts === 3) return { result: "exact", pts };
+  if (pts === 1) return { result: "outcome", pts };
+  return { result: "miss", pts };
+}
+
+/** One player's full "My Results vs Actual" card, or null if the slug is unknown. */
+export async function getParticipantCard(slug: string): Promise<ParticipantCard | null> {
+  const participant = await prisma.participant.findUnique({
+    where: { slug },
+    include: {
+      company: true,
+      score: true,
+      bonusPred: true,
+      knockoutPreds: true,
+      groupPreds: { include: { match: true } },
+    },
+  });
+  if (!participant || !participant.score) return null;
+
+  const [teams, qualifiers, allScores, roster, bonusActual] = await Promise.all([
+    prisma.team.findMany(),
+    prisma.stageQualifier.findMany(),
+    prisma.participantScore.findMany({ select: { rank: true, total: true } }),
+    prisma.participant.findMany({
+      where: { score: { isNot: null } },
+      select: { slug: true, displayName: true },
+      orderBy: { displayName: "asc" },
+    }),
+    resolveBonusActuals(),
+  ]);
+
+  const team = new Map(teams.map((t) => [t.id, t]));
+  const teamByName = new Map(teams.map((t) => [t.name, t]));
+  const score = participant.score;
+  const fieldSize = allScores.length;
+
+  // ---- header (prize via pooled tie-split over the whole field) ----
+  const prizes = prizesByRank(allScores.map((s) => ({ rank: s.rank })));
+  const prize = prizes.get(score.rank) ?? 0;
+  const inTheMoney = score.rank <= 10;
+  const cutoffTotal = allScores.find((s) => s.rank === 10)?.total ?? null;
+  const distanceToCutoff =
+    inTheMoney || cutoffTotal == null ? 0 : Math.max(0, cutoffTotal - score.total);
+
+  const header: CardHeader = {
+    rank: score.rank,
+    prevRank: score.prevRank,
+    total: score.total,
+    groupPts: score.groupPts,
+    knockoutPts: score.knockoutPts,
+    bonusPts: score.bonusPts,
+    title: rankTitle(score.rank, fieldSize),
+    prize,
+    refund: prize === 0 && score.rank === 10,
+    refundValue: score.rank === 10 ? ENTRY_FEE : 0,
+    ifItEndedNow: ifItEndedNow(prize),
+    distanceToCutoff,
+    inTheMoney,
+  };
+
+  // ---- group grid ----
+  const groupRows: GroupRow[] = participant.groupPreds
+    .filter((g) => g.match.matchNo != null)
+    .sort((a, b) => (a.match.matchNo ?? 0) - (b.match.matchNo ?? 0))
+    .map((g) => {
+      const home = team.get(g.match.homeTeamId);
+      const away = team.get(g.match.awayTeamId);
+      const actual =
+        g.match.status === "FINISHED" && g.match.homeGoals != null && g.match.awayGoals != null
+          ? { home: g.match.homeGoals, away: g.match.awayGoals }
+          : null;
+      const { result, pts } = classifyGroup({ home: g.predHome, away: g.predAway }, actual);
+      return {
+        matchNo: g.match.matchNo!,
+        home: home?.name ?? "TBD",
+        away: away?.name ?? "TBD",
+        homeFlag: flagForCode(home?.code),
+        awayFlag: flagForCode(away?.code),
+        homeCode: home?.code ?? null,
+        awayCode: away?.code ?? null,
+        predHome: g.predHome,
+        predAway: g.predAway,
+        actualHome: actual?.home ?? null,
+        actualAway: actual?.away ?? null,
+        status: g.match.status,
+        result,
+        pts,
+      };
+    });
+
+  const played = groupRows.filter((r) => r.result !== "pending").length;
+  const scoredRows = groupRows.filter((r) => r.result !== "pending");
+  const biggestHit = scoredRows.filter((r) => r.pts > 0).sort((a, b) => b.pts - a.pts)[0] ?? null;
+  const biggestMiss = scoredRows.find((r) => r.result === "miss") ?? null;
+
+  const group: GroupSummary = { rows: groupRows, played, biggestHit, biggestMiss };
+
+  // ---- knockout (grouped by tier; state from StageQualifier once a stage resolves) ----
+  const knockoutStarted = qualifiers.length > 0;
+  const qualByTier = new Map<string, Set<number>>();
+  for (const q of qualifiers) {
+    if (!qualByTier.has(q.tier)) qualByTier.set(q.tier, new Set());
+    qualByTier.get(q.tier)!.add(q.teamId);
+  }
+  const picksByTier = new Map<string, number[]>();
+  for (const k of participant.knockoutPreds) {
+    if (!picksByTier.has(k.tier)) picksByTier.set(k.tier, []);
+    picksByTier.get(k.tier)!.push(k.teamId);
+  }
+  const knockout: KnockoutTier[] = TIERS.map((tier) => {
+    const teamIds = picksByTier.get(tier) ?? [];
+    const resolved = qualByTier.get(tier);
+    const picks: KnockoutPickView[] = teamIds
+      .map((id) => team.get(id))
+      .filter((t): t is NonNullable<typeof t> => t != null)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((t) => {
+        let state: KnockoutState = "pending";
+        if (resolved) state = resolved.has(t.id) ? "banked" : "busted";
+        else if (knockoutStarted) state = "alive";
+        return { team: t.name, flag: flagForCode(t.code), code: t.code, state };
+      });
+    return { tier, label: TIER_LABEL[tier], pointsEach: TIER_POINTS[tier], picks };
+  });
+
+  // ---- bonus board ----
+  const bp = participant.bonusPred;
+  const bonusName = (teamId: number | null | undefined, name: string | null | undefined) =>
+    teamId != null ? (team.get(teamId)?.name ?? null) : (name ?? null);
+  const flagForTeamName = (name: string | null) => (name ? flagForCode(teamByName.get(name)?.code) : null);
+
+  const bonusDefs: { key: BonusKey; myPick: string | null; actual: string | null }[] = [
+    { key: "TOP_SCORER", myPick: bp?.topScorerName ?? null, actual: bonusActual.topScorer },
+    { key: "BEST_THIRD", myPick: bonusName(bp?.bestThirdTeamId, null), actual: bonusActual.bestThird },
+    {
+      key: "HIGHEST_SCORING",
+      myPick: bonusName(bp?.bestScoringTeamId, null),
+      actual: bonusActual.highestScoringTeam,
+    },
+    { key: "WORST", myPick: bonusName(bp?.worstTeamId, null), actual: bonusActual.worstTeam },
+  ];
+
+  const bonus: BonusEntry[] = bonusDefs.map((d) => {
+    const decided = d.actual != null;
+    const hit = decided ? d.myPick != null && d.myPick === d.actual : null;
+    const isTeam = d.key !== "TOP_SCORER";
+    return {
+      key: d.key,
+      label: BONUS_LABEL[d.key],
+      myPick: d.myPick,
+      myPickFlag: isTeam ? flagForTeamName(d.myPick) : null,
+      actual: d.actual,
+      actualFlag: isTeam ? flagForTeamName(d.actual) : null,
+      hit,
+      pts: hit ? BONUS_POINTS : 0,
+    };
+  });
+
+  const rivalsAvailable = roster
+    .filter((r) => r.slug !== slug)
+    .map((r) => ({ slug: r.slug, name: r.displayName }));
+
+  return {
+    slug: participant.slug,
+    name: participant.displayName,
+    company: participant.company?.name ?? null,
+    fieldSize,
+    header,
+    group,
+    knockout,
+    knockoutStarted,
+    bonus,
+    rivalsAvailable,
+  };
+}
