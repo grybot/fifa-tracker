@@ -317,20 +317,24 @@ best-3rd are **provisional** (`BonusActual.provisional`) and labelled "live, not
   **`getEvents(matchId)`** (goal detail for scorers / penalty classification), plus capability
   flags `{hasScorers, hasStandings, hasGoalDetail}` so the engine disables a specific bonus rather
   than computing it wrong when a provider lacks data.
-- **Primary:** API-Football (api-sports.io) — covers WC 2026 (`league=1, season=2026`): live
-  fixtures+scores, goal events, group standings, top-scorers. **Free tier (100 req/day, 10
-  req/min) is the plan** — only 3–4 matches/day, so a budget well under 100/day is realistic.
-  **Hard prerequisite to verify before build:** that the *free* tier actually returns
-  `season=2026` **live** data (some free plans gate current-season/live coverage independent of
-  request count) — this, not the request count, is the real risk.
-- **Request budget (≤100/day):** poll `fixtures?live=all` (one call returns all in-play matches) on
-  a throttled ~10-min cadence **only** during live windows (a match LIVE or within ~15 min of
-  kickoff); refresh `standings` / `topscorers` / per-match `events` **only when a match transitions
-  to FINISHED** (~3–4/day). Worst case ≈ 60 live polls + ~12 post-match calls ≈ **~70/day**.
-  Skip-ticks when idle cost zero calls; if a day approaches the cap, widen the live cadence.
-- **Fallback:** football-data.org **cannot** serve scorers/standings on its free tier → on
-  fallback, fixtures/scores continue and **bonuses degrade gracefully** (per capability flags).
-  (Re-evaluate SportMonks/TheStatsAPI only if a real bonus-capable fallback is needed.)
+- **Primary (chosen & built — Plan 4): ESPN free soccer API** (`site.api.espn.com`, league slug
+  `fifa.world`). **No key, free, serves live WC-2026 data** — verified against the seed (24/24
+  finished matches agree). Covers all three needs: scoreboard (fixtures/scores/status), standings
+  v2 (12 groups, full P/W/D/L + GF/GA + pts + rank), and per-match `summary` goal scorers
+  (aggregate `keyEvents` across matches for the top scorer). ⚠️ **Unofficial/undocumented** — no
+  SLA, can change without notice, no published rate limit → cache responses and self-throttle.
+- **Provider scan (2026-06-18) — only three free sources cover all three needs:** ESPN (unofficial,
+  chosen), **FotMob** (unofficial; cleaner standings + ready-made top-scorer endpoint), and
+  **football-data.org** (the only *official* free option — free token, all three free, but live
+  scores **delayed** unless €12/mo, 10 req/min). Not viable: API-Football (2026 paywalled, $19/mo),
+  Sportmonks (free = Danish/Scottish only, WC ~€69/mo), TheSportsDB (free data too sparse/incomplete).
+- **Fallback:** **football-data.org** is the documented *official* free fallback (corrects an
+  earlier spec note — its free tier **does** serve standings + aggregate scorers with a free token,
+  only live scores are delayed). Swappable via `getProvider()` behind the `ResultsProvider`
+  interface if ESPN ever proves unreliable.
+- **Request shape (ESPN):** no published limit, but be polite — fetch a rolling date window +
+  standings per sync, fetch per-match `summary` only for newly-FINISHED matches (cache; finished
+  matches don't change), and skip-when-idle (no LIVE match / next kickoff far off).
 - **Derived in-app (not provided by any endpoint):** best-8-of-12 thirds + best-3rd ranking
   (§8.3/8.5) from the 12 group tables; per-team/per-player penalty vs non-penalty split (if ever
   needed) from `getEvents`. Standings only give per-group rank.
