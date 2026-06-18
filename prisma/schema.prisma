@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MatchStage {
+  GROUP
+  R32
+  R16
+  QF
+  SF
+  FINAL
+  THIRD
+}
+
+enum PredictionTier {
+  R32
+  R16
+  QF
+  SF
+  FINALIST
+  CHAMPION
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  FINISHED
+  VOID
+}
+
+enum DecidedBy {
+  REGULAR
+  EXTRA_TIME
+  PENALTIES
+}
+
+model Team {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique
+  code       String?
+  group      String?
+  fifaRating Float?
+  aliases    String[]
+}
+
+model Company {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  participants Participant[]
+}
+
+model Participant {
+  id            Int                  @id @default(autoincrement())
+  name          String
+  displayName   String
+  slug          String               @unique
+  companyId     Int?
+  company       Company?             @relation(fields: [companyId], references: [id])
+  pdfRank       Int?
+  pdfTotal      Int?
+  seedStatus    String               @default("ok")
+  groupPreds    GroupPrediction[]
+  knockoutPreds KnockoutPrediction[]
+  bonusPred     BonusPrediction?
+  score         ParticipantScore?
+}
+
+model Match {
+  id             Int               @id @default(autoincrement())
+  externalId     String?           @unique
+  stage          MatchStage
+  matchNo        Int?              @unique
+  kickoffUtc     DateTime
+  homeTeamId     Int
+  awayTeamId     Int
+  homeGoals      Int?
+  awayGoals      Int?
+  status         MatchStatus       @default(SCHEDULED)
+  decidedBy      DecidedBy?
+  winnerTeamId   Int?
+  advancedTeamId Int?
+  groupPreds     GroupPrediction[]
+
+  @@index([stage])
+  @@index([status])
+}
+
+model GroupPrediction {
+  participantId Int
+  matchId       Int
+  predHome      Int
+  predAway      Int
+  pdfPts        Int?
+  participant   Participant @relation(fields: [participantId], references: [id])
+  match         Match       @relation(fields: [matchId], references: [id])
+
+  @@id([participantId, matchId])
+  @@index([participantId])
+}
+
+model KnockoutPrediction {
+  participantId Int
+  tier          PredictionTier
+  teamId        Int
+  participant   Participant    @relation(fields: [participantId], references: [id])
+
+  @@id([participantId, tier, teamId])
+  @@index([participantId])
+}
+
+model BonusPrediction {
+  participantId     Int         @id
+  participant       Participant @relation(fields: [participantId], references: [id])
+  topScorerPlayerId Int?
+  topScorerName     String?
+  bestThirdTeamId   Int?
+  bestScoringTeamId Int?
+  worstTeamId       Int?
+}
+
+model GroupStanding {
+  teamId    Int    @id
+  group     String
+  played    Int
+  won       Int
+  draw      Int
+  lost      Int
+  gf        Int
+  ga        Int
+  gd        Int
+  points    Int
+  groupRank Int
+}
+
+model StageQualifier {
+  tier   PredictionTier
+  teamId Int
+  source String
+
+  @@id([tier, teamId])
+}
+
+model TopScorer {
+  playerId Int     @id
+  name     String
+  teamId   Int?
+  goals    Int
+  assists  Int?
+  minutes  Int?
+}
+
+model BonusActual {
+  key         String    @id
+  teamId      Int?
+  playerId    Int?
+  provisional Boolean   @default(true)
+  decidedAt   DateTime?
+  notes       String?
+}
+
+model ParticipantScore {
+  participantId        Int         @id
+  participant          Participant @relation(fields: [participantId], references: [id])
+  groupPts             Int
+  knockoutPts          Int
+  bonusPts             Int
+  total                Int
+  knockoutPotentialPts Int         @default(0)
+  projectedTotal       Int         @default(0)
+  rank                 Int
+  prevRank             Int?
+  updatedAt            DateTime    @updatedAt
+
+  @@index([rank])
+}
+
+model RankSnapshot {
+  id            Int      @id @default(autoincrement())
+  participantId Int
+  syncRunId     Int
+  rank          Int
+  total         Int
+  groupPts      Int
+  knockoutPts   Int
+  bonusPts      Int
+  capturedAt    DateTime
+
+  @@unique([participantId, syncRunId])
+  @@index([participantId, capturedAt])
+}
+
+model SyncRun {
+  id            Int      @id @default(autoincrement())
+  ranAt         DateTime
+  provider      String
+  status        String
+  engineVersion String
+  notes         String?
+}
