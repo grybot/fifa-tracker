@@ -41,3 +41,8 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npm run lint
       - run: npm test
+      # DB-free golden gates: extraction + engine reproduce the PDF's printed totals.
+      - run: npm run seed:validate
+      - run: npm run score:validate
+      # Integration suite: self-seeds the DB, then verifies persisted snapshot scores.
+      - run: npm run test:integration

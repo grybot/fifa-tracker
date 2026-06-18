@@ -6,7 +6,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["lib/**/*.test.ts", "tests/**/*.test.ts"],
-    exclude: ["node_modules", ".next"],
+    // Integration tests (require a seeded+scored DB) run via vitest.integration.config.ts.
+    exclude: ["node_modules", ".next", "**/*.integration.test.ts"],
     hookTimeout: 20000,
     testTimeout: 20000,
   },
