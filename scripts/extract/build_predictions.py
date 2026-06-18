@@ -135,6 +135,44 @@ def words_in_band(words, lo, hi, top_lo=None, top_hi=None):
     return out
 
 
+# Strings that mean "no company" -> stored as null.
+_NULL_COMPANY = {"", "-", "n/a", "na"}
+
+
+def company_for_column(header_words, col, name):
+    """Derive a participant's COMPANY string from the spread-page header.
+
+    The header holds NAME + COMPANY fragments per column across the small-`top`
+    rows above the `Score`/`Pts` row. Collect every header token whose x falls
+    in this column's band, REMOVE the tokens that make up the (already-known)
+    participant name, and join the REMAINING tokens in (top, then x) order.
+
+    Name removal is done as a multiset over normalized tokens so a repeated
+    surname token doesn't strip a same-spelled company token. Returns the
+    company string, or None for blank / "N/A" / "-" placeholders.
+    """
+    band = [
+        w for w in header_words
+        if col["lo"] < (w["x0"] + w["x1"]) / 2 <= col["hi"]
+    ]
+    remaining = defaultdict(int)
+    for t in name.split():
+        nt = norm_token(t)
+        if nt:
+            remaining[nt] += 1
+    leftover = []
+    for w in sorted(band, key=lambda w: (round(w["top"], 1), w["x0"])):
+        nt = norm_token(w["text"])
+        if nt and remaining.get(nt, 0) > 0:
+            remaining[nt] -= 1
+        else:
+            leftover.append(w["text"])
+    company = " ".join(leftover).strip()
+    if company.lower() in _NULL_COMPANY:
+        return None
+    return company
+
+
 # ---------------------------------------------------------------- match rows
 
 
@@ -476,9 +514,14 @@ def main():
         mapping = map_columns(roster, header_words, kcols, totals)
 
         for ci in range(len(cols)):
+            m = mapping[ci]
+            company = None
+            if m["roster"] is not None:
+                company = company_for_column(header_words, kcols[ci], m["roster"]["name"])
             col_records.append({
                 "page": gp_idx + 1,
-                "mapping": mapping[ci],
+                "mapping": m,
+                "company": company,
                 "group": gpreds.get(ci, {}),
                 "ko": ko[ci],
                 "bonus": bonus[ci],
@@ -514,7 +557,9 @@ def main():
         base_slug[r["idx"]] = s if slug_seen[s] == 1 else f"{s}-{slug_seen[s]}"
     assert len(set(base_slug.values())) == len(base_slug), "slug collision!"
 
-    # company from header tokens (best-effort): skip, set null unless obvious.
+    # company parsed from the spread-page header (see company_for_column):
+    # leftover header tokens after removing the participant's name. "N/A"/blank
+    # placeholders become null.
     part_by_slug = {}
     for rec in col_records:
         m = rec["mapping"]
@@ -527,7 +572,7 @@ def main():
         participants.append({
             "name": r["name"],
             "displayName": r["name"],
-            "company": None,
+            "company": rec["company"],
             "slug": slug,
             "pdfRank": r["rank"],
             "pdfTotal": m["total"],
@@ -641,6 +686,14 @@ def main():
         print(f"  unmapped columns: {[(p, m['header_tokens'], m['total_raw']) for p,m in unverified]}")
     nun = sum(1 for p in participants if p["seedStatus"] == "unreconciled")
     print(f"  participants flagged unreconciled (mapping): {nun}")
+
+    # company summary
+    with_company = sorted(p["company"] for p in participants if p["company"])
+    distinct = sorted(set(with_company))
+    print(f"\n  participants with a company: {len(with_company)}/{len(participants)}")
+    print(f"  distinct companies ({len(distinct)}):")
+    for c in distinct:
+        print(f"    - {c}")
 
 
 if __name__ == "__main__":
