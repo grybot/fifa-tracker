@@ -21,6 +21,13 @@ describe("computeGroupLayerTotal", () => {
     // 3 + 1 + 0 + 16 (highest-scoring hit) + 0 (worst miss) = 20
     expect(computeGroupLayerTotal("p1", preds, matches, bonus, snapshot)).toBe(20);
   });
+
+  it("credits all four settled bonuses when present in the snapshot", () => {
+    const snap4 = { highestScoringTeam: "Germany", worstTeam: "Curaçao", topScorer: "MESSI Lionel", bestThird: "Japan" };
+    const bonus = { slug: "p1", bestScoringTeam: "Germany", worstTeam: "Curaçao", topScorer: "MESSI Lionel", bestThird: "Japan" } as any;
+    // group 3+1+0 = 4, plus 4×16 = 64 => 68
+    expect(computeGroupLayerTotal("p1", preds, matches, bonus, snap4)).toBe(68);
+  });
 });
 
 describe("reconcile", () => {

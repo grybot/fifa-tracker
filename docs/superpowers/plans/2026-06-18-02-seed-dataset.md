@@ -526,11 +526,19 @@ git commit -m "feat: group-layer checksum validator"
 
 ---
 
-## Task 6: Participant extraction (workflow) — predictions for all ~120 players
+## Task 6: Participant extraction — predictions for all ~120 players
 
-**Files:** Create `prisma/seed/participants.json`, `group_predictions.json`, `knockout_predictions.json`, `bonus_predictions.json`.
+**Files:** Create `scripts/extract/extract_pdf.py`, `prisma/seed/participants.json`, `group_predictions.json`, `knockout_predictions.json`, `bonus_predictions.json`.
 
-This is the heavy task. It is performed by Claude via a fan-out workflow over the PDF's per-participant spreads (p5–34, ~7–8 players per 2-page spread).
+> **APPROACH PIVOT (2026-06-18):** the monitoring PDF turned out to have a clean **text layer**
+> (verified with `pdftotext`/`pdfplumber`). So this task is done with a small, exact **pdfplumber
+> extractor** rather than vision — the printed per-match `Pts`, per-player totals, and settled-bonus
+> answers give multiple built-in cross-checks. This supersedes the earlier "Claude reads by eye /
+> fan-out workflow" framing. Exactness matters (real prize money) and the extractor is re-runnable
+> for future PDF updates.
+
+This is performed by a pdfplumber extractor over the PDF's per-participant spreads (p5–34,
+~7–8 players per 2-page spread; odd page = group grid, even page = knockout + bonus).
 
 - [ ] **Step 1: Map spreads to page ranges and participants**
 

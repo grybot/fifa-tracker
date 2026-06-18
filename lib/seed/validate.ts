@@ -2,9 +2,22 @@ import { groupPoints } from "@/lib/scoring/group";
 
 type MatchLite = { matchNo: number; status: string; actualHome: number | null; actualAway: number | null };
 type PredLite = { slug: string; matchNo: number; predHome: number; predAway: number };
-type BonusLite = { slug: string; bestScoringTeam: string | null; worstTeam: string | null };
-type SnapshotLite = { highestScoringTeam: string | null; worstTeam: string | null };
+type BonusLite = {
+  slug: string;
+  bestScoringTeam: string | null;
+  worstTeam: string | null;
+  bestThird: string | null;
+  topScorer: string | null;
+};
+type SnapshotLite = {
+  highestScoringTeam: string | null;
+  worstTeam: string | null;
+  bestThird: string | null;
+  topScorer: string | null;
+};
 type ParticipantLite = { slug: string; pdfTotal?: number | null };
+
+const BONUS = 16;
 
 export function computeGroupLayerTotal(
   slug: string,
@@ -22,8 +35,11 @@ export function computeGroupLayerTotal(
     total += groupPoints({ home: p.predHome, away: p.predAway }, { home: m.actualHome, away: m.actualAway });
   }
   if (bonus) {
-    if (snapshot.highestScoringTeam && bonus.bestScoringTeam === snapshot.highestScoringTeam) total += 16;
-    if (snapshot.worstTeam && bonus.worstTeam === snapshot.worstTeam) total += 16;
+    // Each bonus already settled in the snapshot scores +16 when the player's pick matches.
+    if (snapshot.highestScoringTeam && bonus.bestScoringTeam === snapshot.highestScoringTeam) total += BONUS;
+    if (snapshot.worstTeam && bonus.worstTeam === snapshot.worstTeam) total += BONUS;
+    if (snapshot.bestThird && bonus.bestThird === snapshot.bestThird) total += BONUS;
+    if (snapshot.topScorer && bonus.topScorer === snapshot.topScorer) total += BONUS;
   }
   return total;
 }
