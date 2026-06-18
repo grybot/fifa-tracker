@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect } from "vitest";
 import { loadSeed } from "@/lib/seed/load";
 
 describe("seed dataset integrity", () => {
