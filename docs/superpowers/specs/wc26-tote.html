@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WC26 Office Tote · Live Tracker</title>
+<style>
+  :root{
+    --arena:#070a08;
+    --arena2:#0b110d;
+    --panel:#0e1611;
+    --panel2:#121d16;
+    --grid-line:rgba(60,90,70,.16);
+    --amber:#ffb627;
+    --amber-dim:#7a531a;
+    --amber-glow:rgba(255,182,39,.55);
+    --green:#2bff88;
+    --green-dim:#124a2b;
+    --green-soft:#7dffb4;
+    --red:#ff4d4d;
+    --red-dim:#5e1414;
+    --ash:#5c6b60;
+    --ash2:#8aa092;
+    --bone:#e8efe8;
+    --me:#34e1ff;
+    --me-glow:rgba(52,225,255,.45);
+    --gold:#ffd35e;
+    --mono:"Courier New",Courier,Menlo,monospace;
+    --display:"Arial Black","Arial Narrow",Impact,sans-serif;
+    --serif:Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{
+    background:
+      radial-gradient(120% 80% at 50% -10%, #12211a 0%, var(--arena2) 45%, var(--arena) 100%);
+    color:var(--bone);
+    font-family:var(--mono);
+    -webkit-font-smoothing:antialiased;
+    padding:0 0 64px;
+    line-height:1.4;
+  }
+  /* scanline overlay */
+  body::before{
+    content:"";
+    position:fixed;inset:0;z-index:50;pointer-events:none;
+    background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.22) 2px 3px);
+    mix-blend-mode:multiply;opacity:.6;
+  }
+  body::after{
+    content:"";
+    position:fixed;inset:0;z-index:49;pointer-events:none;
+    background:radial-gradient(130% 90% at 50% 35%,transparent 55%,rgba(0,0,0,.65) 100%);
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 16px}
+
+  /* ===== dot-matrix LED numeral effect ===== */
+  .led{
+    font-family:var(--mono);
+    font-weight:700;
+    color:var(--amber);
+    text-shadow:0 0 4px var(--amber-glow),0 0 12px rgba(255,182,39,.25);
+    letter-spacing:.04em;
+    font-variant-numeric:tabular-nums;
+  }
+  .led-g{color:var(--green);text-shadow:0 0 4px rgba(43,255,136,.5),0 0 12px rgba(43,255,136,.22)}
+  .led-r{color:var(--red);text-shadow:0 0 4px rgba(255,77,77,.5)}
+  .led-c{color:var(--me);text-shadow:0 0 5px var(--me-glow),0 0 14px rgba(52,225,255,.25)}
+
+  /* ===== top board / marquee ===== */
+  .scoreboard-top{
+    border-bottom:2px solid var(--amber-dim);
+    background:linear-gradient(180deg,#0a120d,#070a08);
+    position:relative;
+    overflow:hidden;
+  }
+  .bulbs{
+    height:10px;
+    background:repeating-linear-gradient(90deg,
+      var(--amber) 0 3px,transparent 3px 14px);
+    opacity:.5;
+    filter:drop-shadow(0 0 3px var(--amber-glow));
+  }
+  .marquee-mask{overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--grid-line)}
+  .marquee{
+    display:inline-block;
+    padding:7px 0;
+    font-size:12px;letter-spacing:.28em;
+    color:var(--green-soft);
+    text-shadow:0 0 4px rgba(43,255,136,.4);
+    animation:scroll-marq 26s linear infinite;
+    will-change:transform;
+  }
+  .marquee b{color:var(--amber);text-shadow:0 0 4px var(--amber-glow)}
+  @keyframes scroll-marq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+  .masthead{
+    text-align:center;
+    padding:26px 16px 22px;
+  }
+  .badge-row{
+    display:flex;gap:8px;justify-content:center;flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+  .pill{
+    font-size:10px;letter-spacing:.22em;
+    border:1px solid var(--amber-dim);
+    color:var(--amber);
+    padding:4px 10px;border-radius:2px;
+    text-transform:uppercase;
+  }
+  .pill.live{
+    border-color:#2c4d36;color:var(--green);
+    display:inline-flex;align-items:center;gap:7px;
+  }
+  .pill.live .dot{
+    width:7px;height:7px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 6px var(--green);
+    animation:blink 1.3s steps(1) infinite;
+  }
+  @keyframes blink{50%{opacity:.15}}
+  .masthead h1{
+    font-family:var(--display);
+    font-size:clamp(30px,8vw,62px);
+    line-height:.92;
+    letter-spacing:.02em;
+    color:var(--amber);
+    text-transform:uppercase;
+    text-shadow:0 0 10px var(--amber-glow),0 0 30px rgba(255,182,39,.18),0 3px 0 #3a2708;
+    font-weight:900;
+  }
+  .masthead h1 .green{color:var(--green);text-shadow:0 0 10px rgba(43,255,136,.5),0 3px 0 #06301a}
+  .sub-tag{
+    margin-top:10px;font-size:11px;letter-spacing:.34em;
+    color:var(--ash2);text-transform:uppercase;
+  }
+  .sub-tag .sep{color:var(--amber-dim)}
+
+  /* ===== section heading plate ===== */
+  .plate{
+    display:flex;align-items:center;gap:14px;
+    margin:38px 0 16px;
+  }
+  .plate-num{
+    font-family:var(--mono);font-weight:700;font-size:13px;
+    color:var(--arena);background:var(--amber);
+    padding:3px 8px;border-radius:2px;letter-spacing:.1em;
+    box-shadow:0 0 10px var(--amber-glow);
+  }
+  .plate h2{
+    font-family:var(--display);font-size:clamp(17px,3.6vw,24px);
+    letter-spacing:.06em;text-transform:uppercase;color:var(--bone);
+    font-weight:900;white-space:nowrap;
+  }
+  .plate .rule{flex:1;height:2px;background:linear-gradient(90deg,var(--amber-dim),transparent)}
+
+  /* ===== leaderboard ===== */
+  .board{
+    border:1px solid #20302600;
+    background:
+      linear-gradient(180deg,var(--panel),#0a120d);
+    border-radius:4px;
+    border:1px solid #233a2b;
+    overflow:hidden;
+    box-shadow:0 0 0 1px rgba(0,0,0,.4),0 14px 40px rgba(0,0,0,.5);
+  }
+  .scroller{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.tote{
+    width:100%;min-width:560px;border-collapse:collapse;
+    font-family:var(--mono);
+  }
+  table.tote thead th{
+    background:#06100a;
+    color:var(--ash2);
+    font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;
+    font-weight:400;
+    padding:11px 12px;text-align:left;
+    border-bottom:1px solid var(--amber-dim);
+  }
+  table.tote thead th.r{text-align:right}
+  table.tote thead th.c{text-align:center}
+  table.tote tbody td{
+    padding:12px 12px;
+    border-bottom:1px solid rgba(40,64,48,.5);
+    font-size:14px;vertical-align:middle;
+  }
+  .row{
+    opacity:0;transform:translateY(8px);
+    animation:rowin .5s ease forwards;
+  }
+  @keyframes rowin{to{opacity:1;transform:none}}
+  .rank-cell{width:54px}
+  .rank-num{
+    font-family:var(--mono);font-weight:700;font-size:18px;
+    color:var(--ash2);
+  }
+  .top3 .rank-num{font-size:20px}
+  .r1 .rank-num{color:var(--gold);text-shadow:0 0 8px rgba(255,211,94,.6)}
+  .r2 .rank-num{color:#dfe7ea;text-shadow:0 0 6px rgba(223,231,234,.4)}
+  .r3 .rank-num{color:#e0a36a;text-shadow:0 0 6px rgba(224,163,106,.4)}
+  .name{
+    color:var(--bone);font-size:14px;letter-spacing:.02em;
+    text-transform:uppercase;white-space:nowrap;
+  }
+  .name .flag{margin-right:8px;font-size:13px;opacity:.85}
+  .total{
+    font-family:var(--mono);font-weight:700;font-size:21px;
+    text-align:right;
+  }
+  td.total-cell{text-align:right;width:78px}
+  .move{text-align:center;width:56px;font-size:13px;font-weight:700}
+  .move.up{color:var(--green);text-shadow:0 0 5px rgba(43,255,136,.45)}
+  .move.down{color:var(--red);text-shadow:0 0 5px rgba(255,77,77,.4)}
+  .move.flat{color:var(--ash)}
+  .move small{font-size:9px;opacity:.7;font-weight:400}
+  .prize-cell{text-align:right;width:120px;white-space:nowrap}
+  .prize{
+    font-family:var(--mono);font-weight:700;font-size:14px;
+    color:var(--green-soft);text-shadow:0 0 5px rgba(43,255,136,.3);
+  }
+  .prize.refund{color:var(--ash2);text-shadow:none;font-size:12px}
+  .prize.none{color:#3a4a40;font-size:12px;font-weight:400}
+  .prize-note{display:block;font-size:9px;letter-spacing:.12em;color:var(--amber);opacity:.8;margin-top:2px}
+
+  /* tie grouping */
+  .tie-band td{background:rgba(255,182,39,.035)}
+  .tie-mark{
+    display:inline-block;width:3px;height:30px;
+    background:var(--amber-dim);vertical-align:middle;margin-right:0;
+  }
+  .tie-tag{
+    font-size:8.5px;letter-spacing:.14em;color:var(--amber);
+    border:1px solid var(--amber-dim);border-radius:2px;
+    padding:1px 5px;margin-left:8px;vertical-align:middle;opacity:.85;
+  }
+
+  /* ME row */
+  tr.me-row td{
+    background:linear-gradient(90deg,rgba(52,225,255,.14),rgba(52,225,255,.04));
+    border-top:1px solid var(--me);border-bottom:1px solid var(--me);
+  }
+  tr.me-row .name{color:#dffaff}
+  tr.me-row .rank-num{color:var(--me);text-shadow:0 0 8px var(--me-glow)}
+  tr.me-row .total{color:var(--me);text-shadow:0 0 6px var(--me-glow)}
+  .me-tag{
+    font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.18em;
+    background:var(--me);color:#04222b;padding:2px 7px;border-radius:2px;
+    margin-left:10px;vertical-align:middle;
+    box-shadow:0 0 10px var(--me-glow);
+    animation:pulseme 2s ease-in-out infinite;
+  }
+  @keyframes pulseme{50%{box-shadow:0 0 4px var(--me-glow)}}
+
+  /* danger zone divider */
+  .danger-divider td{
+    padding:0;border:0;
+  }
+  .danger-divider .bar{
+    display:flex;align-items:center;gap:12px;
+    padding:7px 14px;
+    background:
+      repeating-linear-gradient(45deg,rgba(255,77,77,.16) 0 10px,rgba(255,77,77,.05) 10px 20px);
+    border-top:1px dashed var(--red);
+    border-bottom:1px dashed var(--red);
+  }
+  .danger-divider .bar span{
+    font-size:9.5px;letter-spacing:.26em;color:var(--red);
+    text-transform:uppercase;text-shadow:0 0 6px rgba(255,77,77,.4);
+    white-space:nowrap;
+  }
+  .danger-divider .bar .ln{flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--red) 0 6px,transparent 6px 12px);opacity:.5}
+
+  .board-foot{
+    display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;align-items:center;
+    padding:11px 14px;background:#06100a;border-top:1px solid var(--amber-dim);
+    font-size:10px;letter-spacing:.12em;color:var(--ash2);
+  }
+  .board-foot .legend{display:flex;gap:14px;flex-wrap:wrap}
+  .board-foot .legend i{font-style:normal;color:var(--amber)}
+
+  /* ===== MY CARD ===== */
+  .mycard{
+    border-radius:4px;overflow:hidden;
+    border:1px solid var(--me);
+    box-shadow:0 0 0 1px rgba(52,225,255,.15),0 0 40px rgba(52,225,255,.07),0 14px 40px rgba(0,0,0,.5);
+    background:linear-gradient(180deg,#0b1a1e,#081215);
+  }
+  .myhead{
+    display:flex;flex-wrap:wrap;align-items:center;gap:16px;
+    padding:20px 20px 18px;
+    border-bottom:1px solid rgba(52,225,255,.3);
+    background:linear-gradient(90deg,rgba(52,225,255,.1),transparent);
+  }
+  .myhead .rankbig{
+    font-family:var(--mono);font-weight:700;font-size:46px;line-height:.85;
+    color:var(--me);text-shadow:0 0 12px var(--me-glow);
+  }
+  .myhead .rankbig small{display:block;font-size:9px;letter-spacing:.2em;color:var(--ash2);text-shadow:none;margin-bottom:4px}
+  .myhead .who{flex:1;min-width:180px}
+  .myhead .who .nm{
+    font-family:var(--display);font-size:clamp(18px,4vw,26px);font-weight:900;
+    letter-spacing:.03em;text-transform:uppercase;color:#eafbff;
+  }
+  .myhead .who .title-q{
+    margin-top:6px;font-size:11px;letter-spacing:.14em;color:var(--amber);
+    text-transform:uppercase;
+  }
+  .myhead .who .title-q .star{color:var(--gold)}
+  .myhead .ptsbig{text-align:right}
+  .myhead .ptsbig .n{
+    font-family:var(--mono);font-weight:700;font-size:40px;color:var(--green);
+    text-shadow:0 0 10px rgba(43,255,136,.4);line-height:.9;
+  }
+  .myhead .ptsbig .u{font-size:10px;letter-spacing:.24em;color:var(--ash2);display:block;margin-top:4px}
+
+  .breakdown{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:1px;
+    background:rgba(52,225,255,.18);
+  }
+  .breakdown .cell{
+    background:#081215;padding:15px 12px;text-align:center;
+  }
+  .breakdown .cell .lab{font-size:9px;letter-spacing:.2em;color:var(--ash2);text-transform:uppercase}
+  .breakdown .cell .val{font-family:var(--mono);font-weight:700;font-size:30px;margin-top:6px}
+  .breakdown .cell.g .val{color:var(--amber);text-shadow:0 0 8px var(--amber-glow)}
+  .breakdown .cell.k .val{color:var(--ash);text-shadow:none}
+  .breakdown .cell.b .val{color:var(--green);text-shadow:0 0 8px rgba(43,255,136,.35)}
+  .breakdown .cell .meta{font-size:8.5px;letter-spacing:.1em;color:#46584d;margin-top:4px;text-transform:uppercase}
+
+  .mystrip{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    padding:13px 16px;border-top:1px solid rgba(52,225,255,.18);
+    background:#06100f;
+  }
+  .streak{
+    display:inline-flex;align-items:center;gap:7px;
+    font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+    border:1px solid var(--amber-dim);color:var(--amber);
+    padding:5px 10px;border-radius:2px;
+  }
+  .streak .fire{filter:drop-shadow(0 0 4px var(--amber-glow))}
+  .quip{
+    flex:1;min-width:200px;font-family:var(--serif);font-style:italic;
+    font-size:13px;color:var(--ash2);letter-spacing:.01em;
+  }
+  .ifnow{
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+    color:#04222b;background:var(--me);padding:6px 11px;border-radius:2px;
+    font-weight:700;box-shadow:0 0 12px var(--me-glow);white-space:nowrap;
+  }
+
+  /* results grids */
+  .subhead{
+    font-family:var(--mono);font-size:10px;letter-spacing:.24em;
+    text-transform:uppercase;color:var(--amber);
+    margin:26px 0 12px;display:flex;align-items:center;gap:10px;
+  }
+  .subhead .ln{flex:1;height:1px;background:linear-gradient(90deg,var(--amber-dim),transparent)}
+
+  .scroller2{overflow-x:auto;-webkit-overflow-scrolling:touch;
+    border:1px solid #233a2b;border-radius:4px;background:var(--panel)}
+  table.results{width:100%;min-width:520px;border-collapse:collapse;font-family:var(--mono)}
+  table.results th{
+    background:#06100a;color:var(--ash2);font-weight:400;
+    font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+    padding:9px 12px;text-align:left;border-bottom:1px solid var(--amber-dim);
+  }
+  table.results th.c{text-align:center}
+  table.results th.r{text-align:right}
+  table.results td{
+    padding:11px 12px;border-bottom:1px solid rgba(40,64,48,.45);
+    font-size:13px;vertical-align:middle;
+  }
+  table.results tr:last-child td{border-bottom:0}
+  .match{color:var(--bone);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;font-size:12.5px}
+  .match .flag{opacity:.85;margin:0 4px}
+  .sc{font-family:var(--mono);font-weight:700;text-align:center;white-space:nowrap}
+  .sc.mine{color:var(--me);text-shadow:0 0 4px var(--me-glow)}
+  .sc.act{color:var(--bone)}
+  .res-ico{text-align:center;font-size:15px;width:44px}
+  .res-pts{text-align:right;font-family:var(--mono);font-weight:700;width:54px}
+  .res-pts.hit{color:var(--green);text-shadow:0 0 5px rgba(43,255,136,.35)}
+  .res-pts.part{color:var(--amber);text-shadow:0 0 5px var(--amber-glow)}
+  .res-pts.miss{color:#46584d}
+  tr.ok td{background:rgba(43,255,136,.045)}
+  tr.part td{background:rgba(255,182,39,.04)}
+
+  /* bonus board */
+  .bonus-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;
+  }
+  .bonus{
+    border:1px solid #233a2b;border-radius:4px;background:var(--panel);
+    padding:14px 15px;position:relative;overflow:hidden;
+  }
+  .bonus.hit{border-color:#1f5e3c;box-shadow:inset 0 0 30px rgba(43,255,136,.05)}
+  .bonus.miss{border-color:#5e2424;box-shadow:inset 0 0 30px rgba(255,77,77,.04)}
+  .bonus .cat{font-size:9px;letter-spacing:.2em;color:var(--ash2);text-transform:uppercase}
+  .bonus .pickrow{display:flex;justify-content:space-between;gap:10px;margin-top:11px;align-items:baseline}
+  .bonus .pickrow .lab{font-size:9px;letter-spacing:.12em;color:#46584d;text-transform:uppercase}
+  .bonus .pickrow .val{font-family:var(--mono);font-size:13px;font-weight:700;text-transform:uppercase;text-align:right}
+  .bonus .pickrow .val.mine{color:var(--me)}
+  .bonus .pickrow .val.act{color:var(--bone)}
+  .bonus .foot{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:13px;padding-top:11px;border-top:1px solid rgba(40,64,48,.6);
+  }
+  .bonus .foot .ico{font-size:16px}
+  .bonus .foot .pts{font-family:var(--mono);font-weight:700;font-size:16px}
+  .bonus.hit .foot .pts{color:var(--green);text-shadow:0 0 6px rgba(43,255,136,.4)}
+  .bonus.miss .foot .pts{color:#46584d}
+  .bonus .worth{position:absolute;top:11px;right:12px;font-size:8.5px;letter-spacing:.12em;color:#3a4a40}
+
+  /* footer */
+  .ticker-foot{
+    margin-top:40px;text-align:center;
+    font-size:10px;letter-spacing:.2em;color:var(--ash);
+    text-transform:uppercase;
+  }
+  .ticker-foot b{color:var(--amber-dim)}
+
+  @media(max-width:560px){
+    .myhead .ptsbig{flex:1;text-align:right}
+    .breakdown .cell .val{font-size:24px}
+    .masthead{padding:20px 12px 16px}
+  }
+</style>
+</head>
+<body>
+
+  <!-- ===== TOP SCOREBOARD ===== -->
+  <div class="scoreboard-top">
+    <div class="bulbs"></div>
+    <div class="marquee-mask">
+      <div class="marquee" id="marq"></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="masthead">
+      <div class="badge-row">
+        <span class="pill live"><span class="dot"></span>Live · Group Stage</span>
+        <span class="pill">Season 2026</span>
+        <span class="pill">128 Entrants</span>
+      </div>
+      <h1>World Cup <span class="green">'26</span> Office Tote</h1>
+      <div class="sub-tag">Predict &middot; Score &middot; Profit <span class="sep">//</span> Heidmar FC Sweepstake</div>
+    </div>
+
+    <!-- ===== SECTION 1: LEADERBOARD ===== -->
+    <div class="plate">
+      <span class="plate-num">01</span>
+      <h2>The Standings</h2>
+      <span class="rule"></span>
+    </div>
+
+    <div class="board">
+      <div class="scroller">
+        <table class="tote">
+          <thead>
+            <tr>
+              <th class="c">Pos</th>
+              <th>Punter</th>
+              <th class="c">24h</th>
+              <th class="r">Pts</th>
+              <th class="r">Payout</th>
+            </tr>
+          </thead>
+          <tbody id="lb"></tbody>
+        </table>
+      </div>
+      <div class="board-foot">
+        <div class="legend">
+          <span><i>▲▼</i> 24h movement</span>
+          <span><i>TIE&times;5</i> pooled prize split</span>
+        </div>
+        <div>Prize pool &middot; top 10 paid &middot; updated 19 JUN 2026</div>
+      </div>
+    </div>
+
+    <!-- ===== SECTION 2: MY CARD ===== -->
+    <div class="plate">
+      <span class="plate-num">02</span>
+      <h2>My Results vs Actual</h2>
+      <span class="rule"></span>
+    </div>
+
+    <div class="mycard">
+      <div class="myhead">
+        <div class="rankbig"><small>Position</small>#05</div>
+        <div class="who">
+          <div class="nm">Anastasis Grympogiannis</div>
+          <div class="title-q"><span class="star">★</span> Rank Title &mdash; "Cutoff Hugger" &middot; In the Money</div>
+        </div>
+        <div class="ptsbig">
+          <span class="n">49</span>
+          <span class="u">Total Points</span>
+        </div>
+      </div>
+
+      <div class="breakdown">
+        <div class="cell g">
+          <div class="lab">Group</div>
+          <div class="val">17</div>
+          <div class="meta">8 played</div>
+        </div>
+        <div class="cell k">
+          <div class="lab">Knockout</div>
+          <div class="val">0</div>
+          <div class="meta">Not started</div>
+        </div>
+        <div class="cell b">
+          <div class="lab">Bonus</div>
+          <div class="val">32</div>
+          <div class="meta">2 of 4 hit</div>
+        </div>
+      </div>
+
+      <div class="mystrip">
+        <span class="streak"><span class="fire">🔥</span> 2-match hit streak</span>
+        <span class="quip">"Nailed the underdogs, fumbled the favourites &mdash; clinging to the last paid seat by your fingernails."</span>
+        <span class="ifnow">IF IT ENDED NOW → YOU WIN €64</span>
+      </div>
+    </div>
+
+    <!-- group results -->
+    <div class="subhead"><span>Group Stage · My Scoreline vs Actual</span><span class="ln"></span></div>
+    <div class="scroller2">
+      <table class="results">
+        <thead>
+          <tr>
+            <th>Fixture</th>
+            <th class="c">My Call</th>
+            <th class="c">Actual</th>
+            <th class="c">Res</th>
+            <th class="r">Pts</th>
+          </tr>
+        </thead>
+        <tbody id="grp"></tbody>
+      </table>
+    </div>
+
+    <!-- bonus board -->
+    <div class="subhead"><span>Bonus Board · 4 Picks · 16 pts each</span><span class="ln"></span></div>
+    <div class="bonus-grid" id="bonus"></div>
+
+    <div class="ticker-foot">
+      ●  Not gambling advice  ●  Bragging rights are non-refundable  ●  <b>WC26 OFFICE TOTE</b>  ●  © Heidmar FC  ●
+    </div>
+  </div>
+
+<script>
+(function(){
+  // ---- marquee ticker ----
+  var msg = "★ LEADER PERIKLIS GKOTSIS ON 67 PTS  •  ANASTASIS HOLDS RANK 5 (TIE×5 @ 49)  •  KNOCKOUT ROUND OPENS SOON  •  DANGER ZONE = 10TH PLACE CUTOFF  •  WORST-TEAM CALL 'CURAÇAO' ✓ NAILED  •  ";
+  var m = document.getElementById('marq');
+  m.innerHTML = "<b>WC26 LIVE</b> &nbsp; " + msg + "<b>WC26 LIVE</b> &nbsp; " + msg;
+
+  // ---- leaderboard data ----
+  var rows = [
+    {p:1, n:"Periklis Gkotsis",        fl:"🇬🇷", t:67, mv:"flat", a:"—",  pr:"€900",  prc:"prize", note:""},
+    {p:2, n:"Bimperis Giorgos",        fl:"🇬🇷", t:54, mv:"up",   a:"1", pr:"€400",  prc:"prize", note:""},
+    {p:3, n:"Nic Otheitis",            fl:"🇬🇷", t:53, mv:"down", a:"1", pr:"€220",  prc:"prize", note:""},
+    {p:4, n:"DPG GATE7",               fl:"🇬🇷", t:51, mv:"up",   a:"2", pr:"€140",  prc:"prize", note:""},
+    {p:5, n:"Dimitris Polymatidis",    fl:"🇬🇷", t:49, mv:"down", a:"1", pr:"€64",   prc:"prize", note:"TIE×5 POOL", tie:true},
+    {p:5, n:"Anastasis Grympogiannis", fl:"🇬🇷", t:49, mv:"up",   a:"3", pr:"€64",   prc:"prize", note:"TIE×5 POOL", tie:true, me:true},
+    {p:5, n:"Nikolaos Kalogeropoulos", fl:"🇬🇷", t:49, mv:"flat", a:"—", pr:"€64",   prc:"prize", note:"TIE×5 POOL", tie:true},
+    {p:5, n:"Kostas Sarantou",         fl:"🇬🇷", t:49, mv:"up",   a:"2", pr:"€64",   prc:"prize", note:"TIE×5 POOL", tie:true},
+    {p:5, n:"Christos Sarlis",         fl:"🇬🇷", t:49, mv:"down", a:"2", pr:"€64",   prc:"prize", note:"TIE×5 POOL", tie:true},
+    {danger:true},
+    {p:10, n:"Padelis Anninos",        fl:"🇬🇷", t:48, mv:"down", a:"4", pr:"€20",   prc:"refund", note:"ENTRY REFUND"},
+    {p:10, n:"Alexandros Karatzas",    fl:"🇬🇷", t:48, mv:"up",   a:"1", pr:"€20",   prc:"refund", note:"ENTRY REFUND"},
+    {p:10, n:"Marios Papadatos",       fl:"🇬🇷", t:48, mv:"flat", a:"—", pr:"€20",   prc:"refund", note:"ENTRY REFUND"}
+  ];
+
+  var arrows = {up:"▲", down:"▼", flat:"■"};
+  var lb = document.getElementById('lb');
+  var html = "";
+  var visIdx = 0;
+  rows.forEach(function(r){
+    if(r.danger){
+      html += '<tr class="danger-divider"><td colspan="5"><div class="bar">'
+        + '<span class="ln"></span><span>⚠ Danger Zone · 10th = Last Paid Spot</span><span class="ln"></span>'
+        + '</div></td></tr>';
+      return;
+    }
+    var cls = "row";
+    var delay = (visIdx * 55);
+    if(r.p<=3) cls += " top3 r"+r.p;
+    if(r.tie) cls += " tie-band";
+    if(r.me)  cls += " me-row";
+
+    var totColor = r.me ? "led-c" : (r.p<=3 ? "led" : "led");
+    var moveHtml = '<span class="move '+r.mv+'">'+arrows[r.mv]
+        + (r.a!=="—" ? ' <small>'+r.a+'</small>' : '') + '</span>';
+
+    var prizeHtml = '<span class="prize '+(r.prc==="refund"?"refund":"")+'">'+r.pr+'</span>'
+        + (r.note ? '<span class="prize-note">'+r.note+'</span>' : '');
+
+    html += '<tr class="'+cls+'" style="animation-delay:'+delay+'ms">'
+      + '<td class="rank-cell" style="text-align:center">'
+        + (r.tie?'<span class="tie-mark"></span>':'')
+        + '<span class="rank-num led">'+r.p+'</span></td>'
+      + '<td><span class="name"><span class="flag">'+r.fl+'</span>'+r.n+'</span>'
+        + (r.me?'<span class="me-tag">◀ ME</span>':'')+'</td>'
+      + '<td class="move-cell">'+moveHtml+'</td>'
+      + '<td class="total-cell"><span class="total '+totColor+'">'+r.t+'</span></td>'
+      + '<td class="prize-cell">'+prizeHtml+'</td>'
+      + '</tr>';
+    visIdx++;
+  });
+  lb.innerHTML = html;
+
+  // ---- group results ----
+  var grp = [
+    {h:"Mexico", hf:"🇲🇽", a:"South Africa", af:"🇿🇦",      mine:"2-0", act:"2-0", res:"✅", pts:3, k:"hit",  cls:"ok"},
+    {h:"Korea Rep.", hf:"🇰🇷", a:"Czech Rep.", af:"🇨🇿",     mine:"1-1", act:"2-1", res:"❌", pts:0, k:"miss", cls:""},
+    {h:"Canada", hf:"🇨🇦", a:"Bosnia & H.", af:"🇧🇦",       mine:"1-1", act:"1-1", res:"✅", pts:3, k:"hit",  cls:"ok"},
+    {h:"United States", hf:"🇺🇸", a:"Paraguay", af:"🇵🇾",    mine:"3-1", act:"4-1", res:"🟡", pts:1, k:"part", cls:"part"},
+    {h:"Haiti", hf:"🇭🇹", a:"Scotland", af:"🏴",            mine:"0-3", act:"0-1", res:"🟡", pts:1, k:"part", cls:"part"},
+    {h:"Australia", hf:"🇦🇺", a:"Turkey", af:"🇹🇷",          mine:"2-3", act:"2-0", res:"❌", pts:0, k:"miss", cls:""},
+    {h:"Brazil", hf:"🇧🇷", a:"Morocco", af:"🇲🇦",            mine:"1-2", act:"1-1", res:"❌", pts:0, k:"miss", cls:""},
+    {h:"Qatar", hf:"🇶🇦", a:"Switzerland", af:"🇨🇭",        mine:"0-0", act:"1-1", res:"🟡", pts:1, k:"part", cls:"part"}
+  ];
+  var ghtml = "";
+  grp.forEach(function(g,i){
+    ghtml += '<tr class="row '+g.cls+'" style="animation-delay:'+(700+i*45)+'ms">'
+      + '<td class="match"><span class="flag">'+g.hf+'</span>'+g.h
+        + ' <span style="color:#3a4a40">v</span> '
+        + g.a+'<span class="flag">'+g.af+'</span></td>'
+      + '<td class="sc mine">'+g.mine+'</td>'
+      + '<td class="sc act">'+g.act+'</td>'
+      + '<td class="res-ico">'+g.res+'</td>'
+      + '<td class="res-pts '+g.k+'">+'+g.pts+'</td>'
+      + '</tr>';
+  });
+  document.getElementById('grp').innerHTML = ghtml;
+
+  // ---- bonus board ----
+  var bonus = [
+    {cat:"Top Scorer",       mine:"Mbappé Kylian", act:"Messi Lionel", hit:false},
+    {cat:"Best 3rd Place",   mine:"Egypt 🇪🇬",      act:"Japan 🇯🇵",     hit:false},
+    {cat:"Highest-Scoring",  mine:"Germany 🇩🇪",    act:"Germany 🇩🇪",   hit:true},
+    {cat:"Worst Team",       mine:"Curaçao 🇨🇼",    act:"Curaçao 🇨🇼",   hit:true}
+  ];
+  var bhtml = "";
+  bonus.forEach(function(b,i){
+    bhtml += '<div class="bonus '+(b.hit?"hit":"miss")+' row" style="animation-delay:'+(1100+i*70)+'ms">'
+      + '<span class="worth">WORTH 16</span>'
+      + '<div class="cat">'+b.cat+'</div>'
+      + '<div class="pickrow"><span class="lab">My Pick</span><span class="val mine">'+b.mine+'</span></div>'
+      + '<div class="pickrow"><span class="lab">Actual</span><span class="val act">'+b.act+'</span></div>'
+      + '<div class="foot"><span class="ico">'+(b.hit?"✅":"❌")+'</span>'
+        + '<span class="pts">'+(b.hit?"+16":"+0")+'</span></div>'
+      + '</div>';
+  });
+  document.getElementById('bonus').innerHTML = bhtml;
+})();
+</script>
+</body>
+</html>
