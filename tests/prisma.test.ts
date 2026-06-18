@@ -3,9 +3,15 @@ import { prisma } from "@/lib/prisma";
 
 async function clean() {
   await prisma.groupPrediction.deleteMany();
+  await prisma.knockoutPrediction.deleteMany();
+  await prisma.bonusPrediction.deleteMany();
+  await prisma.participantScore.deleteMany();
   await prisma.match.deleteMany();
   await prisma.participant.deleteMany();
   await prisma.company.deleteMany();
+  await prisma.groupStanding.deleteMany();
+  await prisma.stageQualifier.deleteMany();
+  await prisma.bonusActual.deleteMany();
   await prisma.team.deleteMany();
 }
 
