@@ -26,3 +26,11 @@ export function espnTeamToCanonical(espnName: string): string {
   }
   return mapped;
 }
+
+/** Non-throwing variant. Returns null for names that don't resolve — used for
+ *  knockout fixtures whose competitors are still placeholder bracket slots
+ *  (e.g. "Round of 32 1 Winner", "Group A 2nd Place") rather than real teams. */
+export function tryEspnTeamToCanonical(espnName: string): string | null {
+  const mapped = ESPN_OVERRIDES[espnName] ?? espnName;
+  return canonical.has(mapped) ? mapped : null;
+}
