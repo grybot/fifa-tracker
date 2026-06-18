@@ -388,6 +388,14 @@ the organizer out-of-band (we don't store emails).
 
 ## 12. Deployment (Railway)
 
+- **Builder & toolchain pinning (set up in Plan 1):** Railpack's default is **Node 22 → npm 10.9**,
+  which rejects our npm-11 lockfile (`npm ci` fails — observed in CI). Pinned via **`.nvmrc=24`**
+  (Railpack precedence: `engines.node` > `.nvmrc` > default Node 22) and
+  **`packageManager: "npm@11.12.1"`** (Railpack installs npm via Corepack from this field). The same
+  pins drive CI (`setup-node node-version-file`) and local — one source of truth for the toolchain.
+  **Builder choice (decide in Plan 6):** keep **Railpack** + a small `railpack.json` (install →
+  `prisma generate` → `next build`; start = `migrate deploy` + seed + `next start`) — recommended;
+  or switch to a **Dockerfile** (`FROM node:24`, pin npm) for maximal determinism.
 - **Services (same repo, different start commands):**
   - **web** — Next.js, **always-on** (must answer `/api/sync` + serve ~120 viewers during matches;
     app-sleeping disabled to avoid cold-start lag on the "live" feel). Start command:
