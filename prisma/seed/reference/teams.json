@@ -1,0 +1,434 @@
+[
+  {
+    "name": "Czech Republic",
+    "code": "CZE",
+    "group": "A",
+    "fifaRating": 1501.38,
+    "aliases": [
+      "Czech Republic"
+    ]
+  },
+  {
+    "name": "Korea Republic",
+    "code": "KOR",
+    "group": "A",
+    "fifaRating": 1588.66,
+    "aliases": [
+      "Korea Republic"
+    ]
+  },
+  {
+    "name": "Mexico",
+    "code": "MEX",
+    "group": "A",
+    "fifaRating": 1681.03,
+    "aliases": [
+      "Mexico"
+    ]
+  },
+  {
+    "name": "South Africa",
+    "code": "RSA",
+    "group": "A",
+    "fifaRating": 1429.73,
+    "aliases": [
+      "South Africa"
+    ]
+  },
+  {
+    "name": "Bosnia and Herzegovina",
+    "code": "BIH",
+    "group": "B",
+    "fifaRating": 1385.84,
+    "aliases": [
+      "Bosnia and Herzegovina"
+    ]
+  },
+  {
+    "name": "Canada",
+    "code": "CAN",
+    "group": "B",
+    "fifaRating": 1556.48,
+    "aliases": [
+      "Canada"
+    ]
+  },
+  {
+    "name": "Qatar",
+    "code": "QAT",
+    "group": "B",
+    "fifaRating": 1454.96,
+    "aliases": [
+      "Qatar"
+    ]
+  },
+  {
+    "name": "Switzerland",
+    "code": "SUI",
+    "group": "B",
+    "fifaRating": 1649.4,
+    "aliases": [
+      "Switzerland"
+    ]
+  },
+  {
+    "name": "Brazil",
+    "code": "BRA",
+    "group": "C",
+    "fifaRating": 1761.16,
+    "aliases": [
+      "Brazil"
+    ]
+  },
+  {
+    "name": "Haiti",
+    "code": "HAI",
+    "group": "C",
+    "fifaRating": 1291.71,
+    "aliases": [
+      "Haiti"
+    ]
+  },
+  {
+    "name": "Morocco",
+    "code": "MAR",
+    "group": "C",
+    "fifaRating": 1755.87,
+    "aliases": [
+      "Morocco"
+    ]
+  },
+  {
+    "name": "Scotland",
+    "code": "SCO",
+    "group": "C",
+    "fifaRating": 1498.35,
+    "aliases": [
+      "Scotland"
+    ]
+  },
+  {
+    "name": "Australia",
+    "code": "AUS",
+    "group": "D",
+    "fifaRating": 1580.67,
+    "aliases": [
+      "Australia"
+    ]
+  },
+  {
+    "name": "Paraguay",
+    "code": "PAR",
+    "group": "D",
+    "fifaRating": 1503.5,
+    "aliases": [
+      "Paraguay"
+    ]
+  },
+  {
+    "name": "Turkey",
+    "code": "TUR",
+    "group": "D",
+    "fifaRating": 1599.04,
+    "aliases": [
+      "Turkey"
+    ]
+  },
+  {
+    "name": "United States",
+    "code": "USA",
+    "group": "D",
+    "fifaRating": 1673.13,
+    "aliases": [
+      "United States"
+    ]
+  },
+  {
+    "name": "Curaçao",
+    "code": "CUW",
+    "group": "E",
+    "fifaRating": 1294.65,
+    "aliases": [
+      "Curaçao"
+    ]
+  },
+  {
+    "name": "Ecuador",
+    "code": "ECU",
+    "group": "E",
+    "fifaRating": 1594.78,
+    "aliases": [
+      "Ecuador"
+    ]
+  },
+  {
+    "name": "Germany",
+    "code": "GER",
+    "group": "E",
+    "fifaRating": 1730.37,
+    "aliases": [
+      "Germany"
+    ]
+  },
+  {
+    "name": "Ivory Coast",
+    "code": "CIV",
+    "group": "E",
+    "fifaRating": 1532.98,
+    "aliases": [
+      "Ivory Coast"
+    ]
+  },
+  {
+    "name": "Japan",
+    "code": "JPN",
+    "group": "F",
+    "fifaRating": 1660.43,
+    "aliases": [
+      "Japan"
+    ]
+  },
+  {
+    "name": "Netherlands",
+    "code": "NED",
+    "group": "F",
+    "fifaRating": 1757.87,
+    "aliases": [
+      "Netherlands"
+    ]
+  },
+  {
+    "name": "Sweden",
+    "code": "SWE",
+    "group": "F",
+    "fifaRating": 1514.77,
+    "aliases": [
+      "Sweden"
+    ]
+  },
+  {
+    "name": "Tunisia",
+    "code": "TUN",
+    "group": "F",
+    "fifaRating": 1483.05,
+    "aliases": [
+      "Tunisia"
+    ]
+  },
+  {
+    "name": "Belgium",
+    "code": "BEL",
+    "group": "G",
+    "fifaRating": 1734.71,
+    "aliases": [
+      "Belgium"
+    ]
+  },
+  {
+    "name": "Egypt",
+    "code": "EGY",
+    "group": "G",
+    "fifaRating": 1563.24,
+    "aliases": [
+      "Egypt"
+    ]
+  },
+  {
+    "name": "Iran",
+    "code": "IRN",
+    "group": "G",
+    "fifaRating": 1615.3,
+    "aliases": [
+      "Iran"
+    ]
+  },
+  {
+    "name": "New Zealand",
+    "code": "NZL",
+    "group": "G",
+    "fifaRating": 1281.57,
+    "aliases": [
+      "New Zealand"
+    ]
+  },
+  {
+    "name": "Cape Verde",
+    "code": "CPV",
+    "group": "H",
+    "fifaRating": 1366.13,
+    "aliases": [
+      "Cape Verde"
+    ]
+  },
+  {
+    "name": "Saudi Arabia",
+    "code": "KSA",
+    "group": "H",
+    "fifaRating": 1421.43,
+    "aliases": [
+      "Saudi Arabia"
+    ]
+  },
+  {
+    "name": "Spain",
+    "code": "ESP",
+    "group": "H",
+    "fifaRating": 1876.4,
+    "aliases": [
+      "Spain"
+    ]
+  },
+  {
+    "name": "Uruguay",
+    "code": "URU",
+    "group": "H",
+    "fifaRating": 1673.07,
+    "aliases": [
+      "Uruguay"
+    ]
+  },
+  {
+    "name": "France",
+    "code": "FRA",
+    "group": "I",
+    "fifaRating": 1877.32,
+    "aliases": [
+      "France"
+    ]
+  },
+  {
+    "name": "Iraq",
+    "code": "IRQ",
+    "group": "I",
+    "fifaRating": 1447.14,
+    "aliases": [
+      "Iraq"
+    ]
+  },
+  {
+    "name": "Norway",
+    "code": "NOR",
+    "group": "I",
+    "fifaRating": 1550.94,
+    "aliases": [
+      "Norway"
+    ]
+  },
+  {
+    "name": "Senegal",
+    "code": "SEN",
+    "group": "I",
+    "fifaRating": 1688.99,
+    "aliases": [
+      "Senegal"
+    ]
+  },
+  {
+    "name": "Algeria",
+    "code": "ALG",
+    "group": "J",
+    "fifaRating": 1564.26,
+    "aliases": [
+      "Algeria"
+    ]
+  },
+  {
+    "name": "Argentina",
+    "code": "ARG",
+    "group": "J",
+    "fifaRating": 1874.82,
+    "aliases": [
+      "Argentina"
+    ]
+  },
+  {
+    "name": "Austria",
+    "code": "AUT",
+    "group": "J",
+    "fifaRating": 1593.45,
+    "aliases": [
+      "Austria"
+    ]
+  },
+  {
+    "name": "Jordan",
+    "code": "JOR",
+    "group": "J",
+    "fifaRating": 1391.45,
+    "aliases": [
+      "Jordan"
+    ]
+  },
+  {
+    "name": "Colombia",
+    "code": "COL",
+    "group": "K",
+    "fifaRating": 1693.09,
+    "aliases": [
+      "Colombia"
+    ]
+  },
+  {
+    "name": "DR Congo",
+    "code": "COD",
+    "group": "K",
+    "fifaRating": 1478.35,
+    "aliases": [
+      "DR Congo"
+    ]
+  },
+  {
+    "name": "Portugal",
+    "code": "POR",
+    "group": "K",
+    "fifaRating": 1763.83,
+    "aliases": [
+      "Portugal"
+    ]
+  },
+  {
+    "name": "Uzbekistan",
+    "code": "UZB",
+    "group": "K",
+    "fifaRating": 1465.34,
+    "aliases": [
+      "Uzbekistan"
+    ]
+  },
+  {
+    "name": "Croatia",
+    "code": "CRO",
+    "group": "L",
+    "fifaRating": 1717.07,
+    "aliases": [
+      "Croatia"
+    ]
+  },
+  {
+    "name": "England",
+    "code": "ENG",
+    "group": "L",
+    "fifaRating": 1825.97,
+    "aliases": [
+      "England"
+    ]
+  },
+  {
+    "name": "Ghana",
+    "code": "GHA",
+    "group": "L",
+    "fifaRating": 1346.31,
+    "aliases": [
+      "Ghana"
+    ]
+  },
+  {
+    "name": "Panama",
+    "code": "PAN",
+    "group": "L",
+    "fifaRating": 1540.64,
+    "aliases": [
+      "Panama"
+    ]
+  }
+]
