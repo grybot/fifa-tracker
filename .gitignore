@@ -29,3 +29,6 @@ prisma/*.db
 .vercel
 .turbo
 coverage/
+
+# next.js auto-generated (regenerated on build)
+next-env.d.ts
