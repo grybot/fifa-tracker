@@ -29,10 +29,29 @@ export type GroupRow = {
   pts: number;
 };
 
-export type KnockoutState = "banked" | "alive" | "busted" | "pending";
+export type KnockoutState = "banked" | "busted" | "pending";
 
 export type KnockoutPickView = { team: string; flag: string | null; code: string | null; state: KnockoutState };
 export type KnockoutTier = { tier: Tier; label: string; pointsEach: number; picks: KnockoutPickView[] };
+
+/** Status of one knockout pick:
+ *   - BANKED  — the team is in this tier's qualifier set → points are awarded.
+ *   - BUSTED  — the team is eliminated (`isEliminated`) → can't reach this tier.
+ *   - PENDING — still in contention, or this tier hasn't been decided yet.
+ *  Elimination is decided by the caller: 2 losses alone is NOT out (a 3rd-place
+ *  finish can still grab a best-third berth), so it can't be the mirror of the
+ *  2-wins-clinch rule. Knockout-round eliminations arrive once bracket fixtures
+ *  resolve; until then a qualified team's higher-tier picks read as pending. */
+export function knockoutPickState(
+  teamId: number,
+  tier: Tier,
+  qualByTier: Map<string, Set<number>>,
+  isEliminated: (teamId: number) => boolean,
+): KnockoutState {
+  if (qualByTier.get(tier)?.has(teamId)) return "banked";
+  if (isEliminated(teamId)) return "busted";
+  return "pending";
+}
 
 export type BonusKey = "TOP_SCORER" | "BEST_THIRD" | "HIGHEST_SCORING" | "WORST";
 export type BonusEntry = {
@@ -133,11 +152,21 @@ export type CompareBonusRow = {
   rival: BonusCell | null;
 };
 
+/** One aligned knockout tier: the tier's worth plus each side's picks (with state). */
+export type ComparePlayoffTier = {
+  tier: Tier;
+  label: string;
+  pointsEach: number;
+  mine: KnockoutPickView[];
+  rival: KnockoutPickView[] | null;
+};
+
 export type Comparison = {
   /** True when a valid rival is being compared (drives 2- vs 3-column layout). */
   hasRival: boolean;
   bonuses: CompareBonusRow[];
   matches: CompareMatchRow[];
+  playoffs: ComparePlayoffTier[];
 };
 
 /**
@@ -185,7 +214,18 @@ export function buildComparison(
     };
   });
 
-  return { hasRival: rival != null, bonuses, matches };
+  const rivalKoByTier = rival ? new Map(rival.knockout.map((k) => [k.tier, k])) : null;
+  const playoffs: ComparePlayoffTier[] = mine.knockout
+    .map((k) => ({
+      tier: k.tier,
+      label: k.label,
+      pointsEach: k.pointsEach,
+      mine: k.picks,
+      rival: rivalKoByTier?.get(k.tier)?.picks ?? null,
+    }))
+    .filter((t) => t.mine.length > 0 || (t.rival?.length ?? 0) > 0);
+
+  return { hasRival: rival != null, bonuses, matches, playoffs };
 }
 
 const TIER_LABEL: Record<Tier, string> = {
@@ -267,7 +307,7 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
   });
   if (!participant || !participant.score) return null;
 
-  const [teams, qualifiers, allScores, roster, bonusActual] = await Promise.all([
+  const [teams, qualifiers, allScores, roster, bonusActual, standings] = await Promise.all([
     prisma.team.findMany(),
     prisma.stageQualifier.findMany(),
     prisma.participantScore.findMany({ select: { rank: true, total: true } }),
@@ -277,6 +317,7 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
       orderBy: { displayName: "asc" },
     }),
     resolveBonusActuals(),
+    prisma.groupStanding.findMany({ select: { teamId: true, group: true, played: true, groupRank: true } }),
   ]);
 
   const team = new Map(teams.map((t) => [t.id, t]));
@@ -345,13 +386,45 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
 
   const group: GroupSummary = { rows: groupRows, played, biggestHit, biggestMiss };
 
-  // ---- knockout (grouped by tier; state from StageQualifier once a stage resolves) ----
+  // ---- knockout (grouped by tier; per-pick state via knockoutPickState) ----
   const knockoutStarted = qualifiers.length > 0;
   const qualByTier = new Map<string, Set<number>>();
   for (const q of qualifiers) {
     if (!qualByTier.has(q.tier)) qualByTier.set(q.tier, new Set());
     qualByTier.get(q.tier)!.add(q.teamId);
   }
+
+  // A group is "complete" once every team in it has played all its group games
+  // (size − 1). Only then can a non-qualifier from that group be ruled out.
+  const standingByTeam = new Map(standings.map((s) => [s.teamId, s]));
+  // Expected teams per group from the roster, so a partially-synced group (fewer
+  // standing rows than teams) can't be mistaken for complete.
+  const expectedByGroup = new Map<string, number>();
+  for (const t of teams) if (t.group) expectedByGroup.set(t.group, (expectedByGroup.get(t.group) ?? 0) + 1);
+  const playedByGroup = new Map<string, number[]>();
+  for (const s of standings) {
+    if (!s.group) continue;
+    if (!playedByGroup.has(s.group)) playedByGroup.set(s.group, []);
+    playedByGroup.get(s.group)!.push(s.played);
+  }
+  const completeGroups = new Set<string>();
+  for (const [g, played] of playedByGroup) {
+    const size = expectedByGroup.get(g) ?? played.length;
+    if (played.length >= size && size > 0 && played.every((p) => p >= size - 1)) completeGroups.add(g);
+  }
+  // A team is eliminated from the R32 when its group has finished and either it
+  // came below 3rd (4th can never be a best-third) or all 32 R32 berths are filled
+  // (so the best-third race that a 3rd-placer was waiting on is settled). Teams that
+  // already reached the R32 are never group-stage eliminated.
+  const r32 = qualByTier.get("R32");
+  const r32Count = r32?.size ?? 0;
+  const isEliminated = (teamId: number): boolean => {
+    if (r32?.has(teamId)) return false;
+    const s = standingByTeam.get(teamId);
+    if (!s || !completeGroups.has(s.group)) return false;
+    return s.groupRank > 3 || r32Count >= 32;
+  };
+
   const picksByTier = new Map<string, number[]>();
   for (const k of participant.knockoutPreds) {
     if (!picksByTier.has(k.tier)) picksByTier.set(k.tier, []);
@@ -359,17 +432,16 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
   }
   const knockout: KnockoutTier[] = TIERS.map((tier) => {
     const teamIds = picksByTier.get(tier) ?? [];
-    const resolved = qualByTier.get(tier);
     const picks: KnockoutPickView[] = teamIds
       .map((id) => team.get(id))
       .filter((t): t is NonNullable<typeof t> => t != null)
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((t) => {
-        let state: KnockoutState = "pending";
-        if (resolved) state = resolved.has(t.id) ? "banked" : "busted";
-        else if (knockoutStarted) state = "alive";
-        return { team: t.name, flag: flagForCode(t.code), code: t.code, state };
-      });
+      .map((t) => ({
+        team: t.name,
+        flag: flagForCode(t.code),
+        code: t.code,
+        state: knockoutPickState(t.id, tier, qualByTier, isEliminated),
+      }));
     return { tier, label: TIER_LABEL[tier], pointsEach: TIER_POINTS[tier], picks };
   });
 

@@ -8,6 +8,7 @@ import {
   type GroupResult,
   type GroupCell,
   type BonusCell,
+  type KnockoutPickView,
 } from "@/lib/db/participant";
 import { streakNote } from "@/lib/quirk";
 import { RivalPicker } from "./_components/RivalPicker";
@@ -110,6 +111,37 @@ function BonusPickCell({ cell, tone }: { cell: BonusCell; tone: "mine" | "rival"
   );
 }
 
+const KO_ICON: Record<KnockoutPickView["state"], string> = {
+  banked: "✅",
+  pending: "⏳",
+  busted: "❌",
+};
+const KO_LABEL: Record<KnockoutPickView["state"], string> = {
+  banked: "qualified",
+  pending: "pending",
+  busted: "out",
+};
+
+/** A knockout team pick: flag + name + qualified/pending/out badge (+pts when banked).
+ *  The emoji is decorative; an sr-only word carries the state for screen readers. */
+function KoPickChip({ pick, pointsEach }: { pick: KnockoutPickView; pointsEach: number }) {
+  return (
+    <span className={`ko-pick ${pick.state}`} title={pick.team}>
+      {pick.flag && (
+        <span className="flag" aria-hidden="true">
+          {pick.flag}
+        </span>
+      )}
+      {pick.team}
+      <span className="ko-badge" aria-hidden="true">
+        {KO_ICON[pick.state]}
+      </span>
+      <span className="sr-only">{KO_LABEL[pick.state]}</span>
+      {pick.state === "banked" && <span className="ko-gain">+{pointsEach}</span>}
+    </span>
+  );
+}
+
 export default async function PlayerPage({
   params,
   searchParams,
@@ -208,6 +240,7 @@ export default async function PlayerPage({
           <summary className="cmp-summary">
             <span className="cmp-aff" aria-hidden="true" />
             <span className="cmp-sec-title">Bonuses</span>
+            <span className="cmp-sec-pts">+{header.bonusPts}</span>
             <span className="cmp-sec-meta">4 picks · 16 pts each</span>
           </summary>
 
@@ -260,19 +293,64 @@ export default async function PlayerPage({
           </div>
         </details>
 
-        {/* Bracket-locked note lives between the two sections */}
-        {!card.knockoutStarted && (
-          <p className="cmp-note">
-            🔒 Bracket locked — knockout scoring opens at the Round of 32.
-            {card.knockout.some((t) => t.picks.length > 0) && " Your picks are in and waiting."}
-          </p>
+        {/* ② PLAYOFF TEAMS */}
+        {cmp.playoffs.length > 0 && (
+          <details className="cmp-sec" open>
+            <summary className="cmp-summary">
+              <span className="cmp-aff" aria-hidden="true" />
+              <span className="cmp-sec-title">Playoff Teams</span>
+              <span className="cmp-sec-pts">+{header.knockoutPts}</span>
+              <span className="cmp-sec-meta">Knockout · points bank when a pick advances</span>
+            </summary>
+
+            <div className="ko-grid">
+              {cmp.playoffs.map((t) => {
+                const banked = t.mine.filter((p) => p.state === "banked").length;
+                return (
+                  <div className="ko-tier" key={t.tier}>
+                    <div className="ko-head">
+                      <span className="ko-name">{t.label}</span>
+                      <span className="ko-worth">
+                        +{t.pointsEach} each · {banked}/{t.mine.length} through
+                      </span>
+                    </div>
+                    {cmp.hasRival && <span className="ko-who">{card.name}</span>}
+                    <div className="ko-picks">
+                      {t.mine.length === 0 ? (
+                        <span className="ko-empty">No picks</span>
+                      ) : (
+                        t.mine.map((p) => (
+                          <KoPickChip key={p.team} pick={p} pointsEach={t.pointsEach} />
+                        ))
+                      )}
+                    </div>
+                    {cmp.hasRival && (
+                      <>
+                        <span className="ko-who rival">{rivalCard!.name}</span>
+                        <div className="ko-picks">
+                          {(t.rival ?? []).length === 0 ? (
+                            <span className="ko-empty">No picks</span>
+                          ) : (
+                            t.rival!.map((p) => (
+                              <KoPickChip key={p.team} pick={p} pointsEach={t.pointsEach} />
+                            ))
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
         )}
 
-        {/* ② MATCHES */}
+        {/* ③ MATCHES */}
         <details className="cmp-sec" open>
           <summary className="cmp-summary">
             <span className="cmp-aff" aria-hidden="true" />
             <span className="cmp-sec-title">Matches</span>
+            <span className="cmp-sec-pts">+{header.groupPts}</span>
             <span className="cmp-sec-meta">Group stage · scoreline vs actual</span>
           </summary>
 

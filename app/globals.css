@@ -1052,6 +1052,9 @@ tr.part td {
   gap: 6px;
 }
 .ko-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1061,7 +1064,15 @@ tr.part td {
   color: var(--ash2);
 }
 .ko-pick .flag {
-  margin-right: 5px;
+  margin-right: 0;
+}
+.ko-badge {
+  font-size: 10px;
+}
+.ko-gain {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--green-soft);
 }
 .ko-pick.banked {
   border-color: #1f5e3c;
@@ -1069,12 +1080,28 @@ tr.part td {
 }
 .ko-pick.busted {
   border-color: var(--red-dim);
-  color: #6c4040;
-  text-decoration: line-through;
+  color: #e08a8a;
 }
-.ko-pick.alive {
-  border-color: var(--amber-dim);
-  color: var(--amber);
+.ko-pick.pending {
+  color: var(--ash2);
+}
+.ko-who {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ash2);
+  margin: 4px 0 6px;
+}
+.ko-who.rival {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--grid-line);
+}
+.ko-empty {
+  font-size: 10px;
+  font-style: italic;
+  color: var(--ash);
 }
 .ko-locked {
   font-family: var(--serif);
@@ -1318,6 +1345,14 @@ tr.part td {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--bone);
+}
+.cmp-sec-pts {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--green-soft);
+  text-shadow: 0 0 5px rgba(43, 255, 136, 0.3);
 }
 .cmp-sec-meta {
   font-size: 9.5px;
