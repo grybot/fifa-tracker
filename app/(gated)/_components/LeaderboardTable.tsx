@@ -128,7 +128,6 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
                       style={{ animationDelay: `${Math.min(i, 24) * 45}ms` }}
                     >
                       <td className="rank-cell" style={{ textAlign: "center" }}>
-                        {r.tied && <span className="tie-mark" aria-hidden="true" />}
                         <span className="rank-num led">{r.rank}</span>
                       </td>
                       <td>

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { getLeaderboard } from "@/lib/db/leaderboard";
+import { getCarouselStats } from "@/lib/db/stats";
 import { LeaderboardTable, type BoardRow } from "./_components/LeaderboardTable";
+import { StatsCarousel } from "./_components/StatsCarousel";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LeaderboardPage() {
-  const { rows } = await getLeaderboard();
+  const [{ rows }, slides] = await Promise.all([getLeaderboard(), getCarouselStats()]);
 
   // Tie-size per rank so each tied block can show "TIE×N POOL".
   const tieSize = new Map<number, number>();
@@ -52,6 +54,7 @@ export default async function LeaderboardPage() {
         <h2>The Standings</h2>
         <span className="rule" />
       </div>
+      <StatsCarousel slides={slides} />
       <LeaderboardTable rows={boardRows} />
     </>
   );
