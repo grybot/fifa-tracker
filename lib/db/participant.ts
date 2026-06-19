@@ -84,38 +84,108 @@ export type ParticipantCard = {
   rivalsAvailable: { slug: string; name: string }[];
 };
 
-export type CardSummary = {
-  slug: string;
-  name: string;
-  rank: number;
-  total: number;
-  groupPts: number;
-  knockoutPts: number;
-  bonusPts: number;
+// ---------------------------------------------------------------------------
+// Head-to-head comparison shapes. The redesigned player page renders rows in
+// columns: [viewed player | ACTUAL | rival?]. These types align both cards by
+// stable key (bonus key / fixture matchNo) so the page can map over one list.
+// ---------------------------------------------------------------------------
+
+/** One side's group-fixture cell (a player's scoreline + how it scored). */
+export type GroupCell = {
+  predHome: number;
+  predAway: number;
+  result: GroupResult;
+  pts: number;
 };
 
-/** Lightweight totals for the head-to-head picker — no grids, just the numbers. */
-export async function getCardSummary(slug: string): Promise<CardSummary | null> {
-  const p = await prisma.participant.findUnique({
-    where: { slug },
-    select: {
-      slug: true,
-      displayName: true,
-      score: {
-        select: { rank: true, total: true, groupPts: true, knockoutPts: true, bonusPts: true },
-      },
-    },
+/** One aligned fixture row: the fixture identity, the shared actual result,
+ *  the viewed player's cell, and the rival's cell when comparing. */
+export type CompareMatchRow = {
+  matchNo: number;
+  home: string;
+  away: string;
+  homeFlag: string | null;
+  awayFlag: string | null;
+  actualHome: number | null;
+  actualAway: number | null;
+  /** "pending" when the fixture has not finished. */
+  status: GroupResult;
+  mine: GroupCell;
+  rival: GroupCell | null;
+};
+
+/** One side's bonus cell (pick + whether it landed + pts). */
+export type BonusCell = {
+  pick: string | null;
+  pickFlag: string | null;
+  hit: boolean | null;
+  pts: number;
+};
+
+/** One aligned bonus row: label/worth, shared actual answer, then per side. */
+export type CompareBonusRow = {
+  key: BonusKey;
+  label: string;
+  worth: number;
+  actual: string | null;
+  actualFlag: string | null;
+  mine: BonusCell;
+  rival: BonusCell | null;
+};
+
+export type Comparison = {
+  /** True when a valid rival is being compared (drives 2- vs 3-column layout). */
+  hasRival: boolean;
+  bonuses: CompareBonusRow[];
+  matches: CompareMatchRow[];
+};
+
+/**
+ * Align a viewed player's card with an optional rival card into column-ready
+ * rows. The "actual" columns are identical across players (same real results),
+ * so they are read once from the viewed card. Both cards come from
+ * {@link getParticipantCard}; this helper is pure and does no I/O.
+ */
+export function buildComparison(
+  mine: ParticipantCard,
+  rival: ParticipantCard | null,
+): Comparison {
+  const rivalBonusByKey = rival ? new Map(rival.bonus.map((b) => [b.key, b])) : null;
+  const bonuses: CompareBonusRow[] = mine.bonus.map((b) => {
+    const r = rivalBonusByKey?.get(b.key) ?? null;
+    return {
+      key: b.key,
+      label: b.label,
+      worth: BONUS_POINTS,
+      actual: b.actual,
+      actualFlag: b.actualFlag,
+      mine: { pick: b.myPick, pickFlag: b.myPickFlag, hit: b.hit, pts: b.pts },
+      rival: r
+        ? { pick: r.myPick, pickFlag: r.myPickFlag, hit: r.hit, pts: r.pts }
+        : null,
+    };
   });
-  if (!p || !p.score) return null;
-  return {
-    slug: p.slug,
-    name: p.displayName,
-    rank: p.score.rank,
-    total: p.score.total,
-    groupPts: p.score.groupPts,
-    knockoutPts: p.score.knockoutPts,
-    bonusPts: p.score.bonusPts,
-  };
+
+  const rivalRowByMatch = rival ? new Map(rival.group.rows.map((g) => [g.matchNo, g])) : null;
+  const matches: CompareMatchRow[] = mine.group.rows.map((g) => {
+    const r = rivalRowByMatch?.get(g.matchNo) ?? null;
+    return {
+      matchNo: g.matchNo,
+      home: g.home,
+      away: g.away,
+      homeFlag: g.homeFlag,
+      awayFlag: g.awayFlag,
+      actualHome: g.actualHome,
+      actualAway: g.actualAway,
+      status: g.result,
+      mine: { predHome: g.predHome, predAway: g.predAway, result: g.result, pts: g.pts },
+      rival: r
+        ? { predHome: r.predHome, predAway: r.predAway, result: r.result, pts: r.pts }
+        : null,
+    };
+  });
+
+  return { hasRival: rival != null, bonuses, matches };
 }
 
 const TIER_LABEL: Record<Tier, string> = {
