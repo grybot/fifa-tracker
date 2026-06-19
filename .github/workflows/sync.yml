@@ -15,7 +15,7 @@ jobs:
       - name: Trigger /api/sync
         env:
           SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
-          SYNC_URL: ${{ vars.SYNC_URL || 'https://fifa-tracker-production.up.railway.app/api/sync' }}
+          SYNC_URL: ${{ vars.SYNC_URL || 'https://fifa-tracker.up.railway.app/api/sync' }}
         run: |
           if [ -z "$SYNC_SECRET" ]; then
             echo "::error::SYNC_SECRET repo secret is not set"; exit 1
