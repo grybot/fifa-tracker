@@ -5,6 +5,8 @@ import type { BonusActual } from "@/lib/scoring/bonus";
 import type { Qualifiers } from "@/lib/scoring/knockout";
 import { scoreAll, type ParticipantInput, type WorldState, type Scored } from "@/lib/scoring/engine";
 import { normalizePlayer } from "@/lib/providers/names";
+import { TIERS, type Tier } from "@/lib/seed/schema";
+import { QUALIFIER_OVERRIDE } from "./qualifiers.override";
 
 export type OurMatch = { matchNo: number; home: string; away: string };
 export type ReconciledActual = {
@@ -70,11 +72,84 @@ export function deriveBonusActual(
   };
 }
 
-/** Knockout qualifiers per tier. Empty until ESPN exposes resolved knockout
- *  results; wired here so the engine can consume them once they exist. */
-export function deriveQualifiers(knockoutFixtures: ProviderFixture[]): Qualifiers {
-  void knockoutFixtures; // reserved for Plan 5/6 once knockouts resolve
-  return {};
+/** Map a provider fixture `round` label to the tier a team REACHES by appearing in
+ *  that round's fixture. Tolerant to label variants ("Round of 32", "round-of-16",
+ *  "Quarterfinals", season slugs). Returns null for group-stage / unrecognized
+ *  rounds. Order matters: quarter/semi are checked before the bare "final" so
+ *  "quarterfinal"/"semifinal" don't fall through to FINALIST. */
+export function roundToTier(round: string): Tier | null {
+  const r = round.toLowerCase();
+  if (/round.?of.?32|last.?32|\br32\b/.test(r)) return "R32";
+  if (/round.?of.?16|last.?16|\br16\b/.test(r)) return "R16";
+  if (/quarter|\bqf\b/.test(r)) return "QF";
+  if (/semi|\bsf\b/.test(r)) return "SF";
+  if (/final/.test(r)) return "FINALIST"; // reaching the final == finalist
+  return null;
+}
+
+/** Hybrid knockout qualifiers per tier.
+ *
+ *  AUTO (conservative — never marks a team that hasn't demonstrably advanced, so it
+ *  cannot invent a phantom point):
+ *    - top-2 of every FULLY-PLAYED group → R32
+ *    - any real team appearing in a bracket fixture → the tier it reached
+ *    - a FINISHED final's winner → CHAMPION
+ *  OVERRIDE: the curated list is unioned on top, so organizer-announced early
+ *  clinchers (and hand-picked best-thirds) match the official sheet before the auto
+ *  layer can see them.
+ *
+ *  Qualifiers are made cumulative as a final step: reaching a tier implies reaching
+ *  every earlier one (a finalist also scores R32/R16/QF/SF picks), mirroring how
+ *  participants list a team at every tier up to where they expect it to go. */
+export function deriveQualifiers(
+  fixtures: ProviderFixture[],
+  standings: ProviderStanding[],
+  override: Partial<Record<Tier, string[]>> = QUALIFIER_OVERRIDE,
+): Qualifiers {
+  const out: Qualifiers = {};
+  const add = (tier: Tier, team: string) => (out[tier] ??= new Set<string>()).add(team);
+  // Real teams are exactly those on the group standings; bracket fixtures for
+  // unplayed rounds carry placeholder competitors ("Round of 32 1") that won't match.
+  const realTeams = new Set(standings.map((s) => s.team));
+
+  // AUTO 1 — top-2 of each fully-played group → R32.
+  const byGroup = new Map<string, ProviderStanding[]>();
+  for (const s of standings) {
+    if (!s.group) continue;
+    (byGroup.get(s.group) ?? byGroup.set(s.group, []).get(s.group)!).push(s);
+  }
+  for (const rows of byGroup.values()) {
+    const size = rows.length;
+    if (size < 2) continue;
+    // A round-robin group is done once every team has played (size - 1) games.
+    if (!rows.every((r) => r.played >= size - 1)) continue;
+    for (const r of [...rows].sort((a, b) => a.rank - b.rank).slice(0, 2)) add("R32", r.team);
+  }
+
+  // AUTO 2 — bracket fixtures → the tier each real participating team reached;
+  //          a finished final's winner → CHAMPION.
+  for (const f of fixtures) {
+    const tier = roundToTier(f.round);
+    if (!tier) continue;
+    if (realTeams.has(f.home)) add(tier, f.home);
+    if (realTeams.has(f.away)) add(tier, f.away);
+    if (tier === "FINALIST" && f.status === "FINISHED" && f.homeGoals != null && f.awayGoals != null) {
+      const winner = f.homeGoals > f.awayGoals ? f.home : f.awayGoals > f.homeGoals ? f.away : null;
+      if (winner && realTeams.has(winner)) add("CHAMPION", winner);
+    }
+  }
+
+  // OVERRIDE — union curated qualifiers on top (parity with the official sheet).
+  for (const tier of TIERS) for (const team of override[tier] ?? []) add(tier, team);
+
+  // CUMULATIVE — propagate each tier's teams down to the tier below. One descending
+  // pass suffices: CHAMPION→FINALIST→…→R32, each step carrying forward what it gained.
+  for (let i = TIERS.length - 1; i > 0; i--) {
+    const teams = out[TIERS[i]];
+    if (teams) for (const team of teams) add(TIERS[i - 1], team);
+  }
+
+  return out;
 }
 
 /** Normalize a participant's bonus picks so equality with the derived actuals
@@ -112,7 +187,7 @@ export function buildSyncPlan(input: {
   const { fixtures, standings, scorers, ourMatches, participants, fifa } = input;
   const actuals = reconcileActuals(fixtures, ourMatches);
   const bonusActual = deriveBonusActual(standings, scorers, fifa);
-  const qualifiers = deriveQualifiers(fixtures);
+  const qualifiers = deriveQualifiers(fixtures, standings);
 
   const world: WorldState = {
     matches: actuals.map((a) => ({

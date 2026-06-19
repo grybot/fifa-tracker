@@ -56,8 +56,10 @@ describe("sync core", () => {
     expect(actual.topScorer).toBe(normalizePlayer("MESSI Lionel"));
   });
 
-  it("has no qualifiers until knockouts resolve", () => {
-    expect(deriveQualifiers([])).toEqual({});
+  it("auto-derives no qualifiers without complete groups or bracket fixtures", () => {
+    // Override passed empty here; the curated-override + completed-group + bracket
+    // behaviour is covered in lib/sync/run.test.ts.
+    expect(deriveQualifiers([], [], {})).toEqual({});
   });
 
   it("scores participants and is idempotent (same inputs → identical output)", () => {
