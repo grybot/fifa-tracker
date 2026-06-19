@@ -28,9 +28,10 @@ from collections import defaultdict
 import pdfplumber
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PDF = os.path.join(ROOT, "data/source/World Cup 2026_Monitoring Sheet_260618.pdf")
-SEED = os.path.join(ROOT, "prisma/seed")
+PDF = os.environ.get("MONITORING_PDF") or os.path.join(ROOT, "data/source/World Cup 2026_Monitoring Sheet_260618.pdf")
+SEED = os.environ.get("SEED_OUT") or os.path.join(ROOT, "prisma/seed")
 REF = os.path.join(SEED, "reference")
+os.makedirs(REF, exist_ok=True)
 
 # ---------------------------------------------------------------- helpers
 
