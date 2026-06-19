@@ -91,6 +91,8 @@ export function roundToTier(round: string): Tier | null {
  *
  *  AUTO (conservative — never marks a team that hasn't demonstrably advanced, so it
  *  cannot invent a phantom point):
+ *    - any team with 2+ wins → R32 (single-leg group play: 2 wins clinches a
+ *      knockout berth — the organizer's rule, and what put Mexico through first)
  *    - top-2 of every FULLY-PLAYED group → R32
  *    - any real team appearing in a bracket fixture → the tier it reached
  *    - a FINISHED final's winner → CHAMPION
@@ -111,6 +113,11 @@ export function deriveQualifiers(
   // Real teams are exactly those on the group standings; bracket fixtures for
   // unplayed rounds carry placeholder competitors ("Round of 32 1") that won't match.
   const realTeams = new Set(standings.map((s) => s.team));
+
+  // AUTO 0 — 2 wins clinches a knockout berth in single-leg group play (the
+  // organizer's rule). Catches early clinchers (e.g. Mexico) before their group
+  // finishes, so the override is only needed for cases ESPN can't show yet.
+  for (const s of standings) if (s.won >= 2) add("R32", s.team);
 
   // AUTO 1 — top-2 of each fully-played group → R32.
   const byGroup = new Map<string, ProviderStanding[]>();

@@ -55,6 +55,18 @@ describe("deriveQualifiers", () => {
     expect(deriveQualifiers([], standings, {})).toEqual({});
   });
 
+  it("marks any team with 2+ wins as R32, even mid-group (the 2-wins-clinch rule)", () => {
+    // Group still in progress (played 2 of 3), but a 2-win team has clinched.
+    const standings = [
+      { ...stand("Mexico", "A", 2, 1), won: 2 },
+      stand("Czech Republic", "A", 2, 2),
+      { ...stand("Korea Republic", "A", 2, 3), won: 1 },
+      stand("South Africa", "A", 2, 4),
+    ];
+    const q = deriveQualifiers([], standings, {});
+    expect([...(q.R32 ?? [])]).toEqual(["Mexico"]);
+  });
+
   it("marks the top-2 of a fully-played group as R32", () => {
     const standings = completeGroup("A", ["Mexico", "Croatia", "Ghana", "Qatar"]);
     const q = deriveQualifiers([], standings, {});
