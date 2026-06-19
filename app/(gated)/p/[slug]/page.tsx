@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getParticipantCard, type GroupRow, type GroupResult } from "@/lib/db/participant";
+import {
+  getParticipantCard,
+  buildComparison,
+  type GroupRow,
+  type GroupResult,
+  type GroupCell,
+  type BonusCell,
+} from "@/lib/db/participant";
 import { streakNote } from "@/lib/quirk";
 import { RivalPicker } from "./_components/RivalPicker";
 import { RememberMe } from "./_components/RememberMe";
@@ -12,7 +19,7 @@ const RESULT_ICON: Record<GroupResult, string> = {
   exact: "✅",
   outcome: "🟡",
   miss: "❌",
-  pending: "·",
+  pending: "–",
 };
 const RESULT_CLASS: Record<GroupResult, string> = {
   exact: "hit",
@@ -20,7 +27,6 @@ const RESULT_CLASS: Record<GroupResult, string> = {
   miss: "miss",
   pending: "pend",
 };
-const ROW_CLASS: Partial<Record<GroupResult, string>> = { exact: "ok", outcome: "part" };
 
 export async function generateMetadata({
   params,
@@ -65,16 +71,66 @@ function scoreText(h: number | null, a: number | null): string {
   return h == null || a == null ? "–" : `${h}-${a}`;
 }
 
-const KO_STATE_LABEL = { banked: "✓", busted: "✕", alive: "•", pending: "" } as const;
+/** A player's predicted scoreline + result badge + pts for one fixture cell. */
+function MatchPickCell({ cell, tone }: { cell: GroupCell; tone: "mine" | "rival" }) {
+  return (
+    <div className={`cmp-cell pick ${tone}`}>
+      <span className="cmp-score">
+        {cell.predHome}-{cell.predAway}
+      </span>
+      <span className="cmp-badge" aria-hidden="true">
+        {RESULT_ICON[cell.result]}
+      </span>
+      <span className={`cmp-pts ${RESULT_CLASS[cell.result]}`}>
+        {cell.result === "pending" ? "–" : `+${cell.pts}`}
+      </span>
+    </div>
+  );
+}
 
-export default async function PlayerPage({ params }: { params: Promise<{ slug: string }> }) {
+/** A player's bonus pick + hit/miss badge + pts for one bonus cell. */
+function BonusPickCell({ cell, tone }: { cell: BonusCell; tone: "mine" | "rival" }) {
+  const state = cell.hit == null ? "pending" : cell.hit ? "hit" : "miss";
+  const ico = cell.hit == null ? "⏳" : cell.hit ? "✅" : "❌";
+  return (
+    <div className={`cmp-cell pick ${tone}`}>
+      <span className="cmp-pickname">
+        {cell.pickFlag && (
+          <span className="flag" aria-hidden="true">
+            {cell.pickFlag}{" "}
+          </span>
+        )}
+        {cell.pick ?? "—"}
+      </span>
+      <span className="cmp-badge" aria-hidden="true">
+        {ico}
+      </span>
+      <span className={`cmp-pts ${state}`}>{cell.hit ? "+16" : "+0"}</span>
+    </div>
+  );
+}
+
+export default async function PlayerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ vs?: string | string[] }>;
+}) {
   const { slug } = await params;
+  const { vs } = await searchParams;
   const card = await getParticipantCard(slug);
   if (!card) notFound();
 
-  const { header, group, knockout, bonus } = card;
+  // Resolve the rival from ?vs= — must be a real participant and not the viewed
+  // player. Anything invalid is silently ignored (renders the 2-column view).
+  const vsSlug = Array.isArray(vs) ? vs[0] : vs;
+  const rivalCard =
+    vsSlug && vsSlug !== slug ? await getParticipantCard(vsSlug) : null;
+  const cmp = buildComparison(card, rivalCard);
+
+  const { header, group, bonus } = card;
   const streak = streakNote(currentStreak(group.rows));
-  const koHasPicks = knockout.some((t) => t.picks.length > 0);
 
   return (
     <>
@@ -90,7 +146,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ slug: s
         <span className="rule" />
       </div>
 
-      {/* ===== MY CARD ===== */}
+      {/* ===== HEADER CARD ===== */}
       <div className="mycard">
         <div className="myhead">
           <div className="rankbig">
@@ -138,160 +194,139 @@ export default async function PlayerPage({ params }: { params: Promise<{ slug: s
         </div>
       </div>
 
-      {/* biggest hit / miss flourish */}
-      {(group.biggestHit || group.biggestMiss) && (
-        <div className="subhead">
-          <span>
-            {group.biggestHit && `★ Biggest hit: ${group.biggestHit.home} v ${group.biggestHit.away} (+${group.biggestHit.pts})`}
-            {group.biggestHit && group.biggestMiss && "   ·   "}
-            {group.biggestMiss && `✕ Biggest miss: ${group.biggestMiss.home} v ${group.biggestMiss.away}`}
-          </span>
-          <span className="ln" />
-        </div>
-      )}
-
-      {/* group results */}
-      <div className="subhead">
-        <span>Group Stage · My Scoreline vs Actual</span>
-        <span className="ln" />
-      </div>
-      <div className="scroller2">
-        <table className="results">
-          <thead>
-            <tr>
-              <th>Fixture</th>
-              <th className="c">My Call</th>
-              <th className="c">Actual</th>
-              <th className="c">Res</th>
-              <th className="r">Pts</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.rows.map((g) => (
-              <tr key={g.matchNo} className={`row ${ROW_CLASS[g.result] ?? ""}`.trim()}>
-                <td className="match">
-                  <span className="flag" aria-hidden="true">
-                    {g.homeFlag ?? ""}
-                  </span>
-                  {g.home}
-                  <span className="vs"> v </span>
-                  {g.away}
-                  <span className="flag" aria-hidden="true">
-                    {g.awayFlag ?? ""}
-                  </span>
-                </td>
-                <td className="sc mine">{g.predHome}-{g.predAway}</td>
-                <td className={`sc ${g.result === "pending" ? "pend" : "act"}`}>
-                  {g.result === "pending" ? "—" : scoreText(g.actualHome, g.actualAway)}
-                </td>
-                <td className="res-ico">{RESULT_ICON[g.result]}</td>
-                <td className={`res-pts ${RESULT_CLASS[g.result]}`}>
-                  {g.result === "pending" ? "—" : `+${g.pts}`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* knockout */}
-      <div className="subhead">
-        <span>Knockout Bracket · My Picks</span>
-        <span className="ln" />
-      </div>
-      {card.knockoutStarted ? (
-        <div className="ko-grid">
-          {knockout
-            .filter((t) => t.picks.length > 0)
-            .map((t) => (
-              <div key={t.tier} className="ko-tier">
-                <div className="ko-head">
-                  <span className="ko-name">{t.label}</span>
-                  <span className="ko-worth">+{t.pointsEach} each</span>
-                </div>
-                <div className="ko-picks">
-                  {t.picks.map((p) => (
-                    <span key={`${t.tier}-${p.team}`} className={`ko-pick ${p.state}`}>
-                      <span className="flag" aria-hidden="true">
-                        {p.flag ?? ""}
-                      </span>
-                      {p.team} {KO_STATE_LABEL[p.state]}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-        </div>
-      ) : (
-        <div className="ko-tier">
-          <p className="ko-locked">
-            🔒 Bracket locked — knockout scoring opens at the Round of 32.
-            {koHasPicks && " Your picks are in and waiting."}
-          </p>
-        </div>
-      )}
-
-      {/* bonus board */}
-      <div className="subhead">
-        <span>Bonus Board · 4 Picks · 16 pts each</span>
-        <span className="ln" />
-      </div>
-      <div className="bonus-grid">
-        {bonus.map((b) => {
-          const state = b.hit == null ? "pending" : b.hit ? "hit" : "miss";
-          const ico = b.hit == null ? "⏳" : b.hit ? "✅" : "❌";
-          return (
-            <div key={b.key} className={`bonus ${state}`}>
-              <span className="worth">WORTH 16</span>
-              <div className="cat">{b.label}</div>
-              <div className="pickrow">
-                <span className="lab">My Pick</span>
-                <span className="val mine">
-                  {b.myPickFlag && (
-                    <span className="flag" aria-hidden="true">
-                      {b.myPickFlag}{" "}
-                    </span>
-                  )}
-                  {b.myPick ?? "—"}
-                </span>
-              </div>
-              <div className="pickrow">
-                <span className="lab">Actual</span>
-                <span className="val act">
-                  {b.actualFlag && (
-                    <span className="flag" aria-hidden="true">
-                      {b.actualFlag}{" "}
-                    </span>
-                  )}
-                  {b.actual ?? "TBD"}
-                </span>
-              </div>
-              <div className="foot">
-                <span className="ico">{ico}</span>
-                <span className="pts">{b.hit ? "+16" : "+0"}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* head-to-head */}
-      <div className="subhead">
-        <span>Head-to-Head</span>
-        <span className="ln" />
-      </div>
+      {/* ===== HEAD-TO-HEAD PICKER (directly below header) ===== */}
       <RivalPicker
-        me={{
-          slug: card.slug,
-          name: card.name,
-          rank: header.rank,
-          total: header.total,
-          groupPts: header.groupPts,
-          knockoutPts: header.knockoutPts,
-          bonusPts: header.bonusPts,
-        }}
         rivals={card.rivalsAvailable}
+        selected={rivalCard ? rivalCard.slug : null}
+        rivalName={rivalCard?.name ?? null}
       />
+
+      {/* ===== COMPARISON BODY — column-aligned, collapsible sections ===== */}
+      <div className={`cmp ${cmp.hasRival ? "cols-3" : "cols-2"}`}>
+        {/* ① BONUSES */}
+        <details className="cmp-sec" open>
+          <summary className="cmp-summary">
+            <span className="cmp-aff" aria-hidden="true" />
+            <span className="cmp-sec-title">Bonuses</span>
+            <span className="cmp-sec-meta">4 picks · 16 pts each</span>
+          </summary>
+
+          <div className="cmp-rows" role="table" aria-label="Bonus picks comparison">
+            <div className="cmp-row head" role="row">
+              <span className="cmp-rowlabel" role="columnheader">
+                Bonus
+              </span>
+              <span className="cmp-colhead mine" role="columnheader">
+                {card.name}
+              </span>
+              <span className="cmp-colhead actual" role="columnheader">
+                Actual
+              </span>
+              {cmp.hasRival && (
+                <span className="cmp-colhead rival" role="columnheader">
+                  {rivalCard!.name}
+                </span>
+              )}
+            </div>
+
+            {cmp.bonuses.map((b) => (
+              <div className="cmp-row" role="row" key={b.key}>
+                <span className="cmp-rowlabel" role="rowheader">
+                  <span className="lbl">{b.label}</span>
+                  <span className="worth">Worth {b.worth}</span>
+                </span>
+                <span className="cmp-colcell" role="cell">
+                  <BonusPickCell cell={b.mine} tone="mine" />
+                </span>
+                <span className="cmp-colcell" role="cell">
+                  <div className="cmp-cell actual">
+                    <span className="cmp-pickname">
+                      {b.actualFlag && (
+                        <span className="flag" aria-hidden="true">
+                          {b.actualFlag}{" "}
+                        </span>
+                      )}
+                      {b.actual ?? "TBD"}
+                    </span>
+                  </div>
+                </span>
+                {cmp.hasRival && (
+                  <span className="cmp-colcell" role="cell">
+                    <BonusPickCell cell={b.rival!} tone="rival" />
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </details>
+
+        {/* Bracket-locked note lives between the two sections */}
+        {!card.knockoutStarted && (
+          <p className="cmp-note">
+            🔒 Bracket locked — knockout scoring opens at the Round of 32.
+            {card.knockout.some((t) => t.picks.length > 0) && " Your picks are in and waiting."}
+          </p>
+        )}
+
+        {/* ② MATCHES */}
+        <details className="cmp-sec" open>
+          <summary className="cmp-summary">
+            <span className="cmp-aff" aria-hidden="true" />
+            <span className="cmp-sec-title">Matches</span>
+            <span className="cmp-sec-meta">Group stage · scoreline vs actual</span>
+          </summary>
+
+          <div className="cmp-rows" role="table" aria-label="Match scoreline comparison">
+            <div className="cmp-row head" role="row">
+              <span className="cmp-rowlabel" role="columnheader">
+                Fixture
+              </span>
+              <span className="cmp-colhead mine" role="columnheader">
+                {card.name}
+              </span>
+              <span className="cmp-colhead actual" role="columnheader">
+                Actual
+              </span>
+              {cmp.hasRival && (
+                <span className="cmp-colhead rival" role="columnheader">
+                  {rivalCard!.name}
+                </span>
+              )}
+            </div>
+
+            {cmp.matches.map((m) => (
+              <div className={`cmp-row ${RESULT_CLASS[m.status]}`} role="row" key={m.matchNo}>
+                <span className="cmp-rowlabel fixture" role="rowheader">
+                  <span className="flag" aria-hidden="true">
+                    {m.homeFlag ?? ""}
+                  </span>
+                  {m.home}
+                  <span className="vs"> v </span>
+                  {m.away}
+                  <span className="flag" aria-hidden="true">
+                    {m.awayFlag ?? ""}
+                  </span>
+                </span>
+                <span className="cmp-colcell" role="cell">
+                  <MatchPickCell cell={m.mine} tone="mine" />
+                </span>
+                <span className="cmp-colcell" role="cell">
+                  <div className="cmp-cell actual">
+                    <span className={`cmp-score ${m.status === "pending" ? "pend" : ""}`.trim()}>
+                      {m.status === "pending" ? "—" : scoreText(m.actualHome, m.actualAway)}
+                    </span>
+                  </div>
+                </span>
+                {cmp.hasRival && (
+                  <span className="cmp-colcell" role="cell">
+                    <MatchPickCell cell={m.rival!} tone="rival" />
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </details>
+      </div>
     </>
   );
 }
