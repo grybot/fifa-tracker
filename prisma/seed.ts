@@ -50,24 +50,23 @@ async function main() {
   }
   const pid = new Map((await prisma.participant.findMany()).map((p) => [p.slug, p.id]));
 
-  // Group predictions (composite PK [participantId, matchId])
-  for (const g of seed.groupPreds) {
-    const participantId = pid.get(g.slug)!, mId = matchId.get(g.matchNo)!;
-    await prisma.groupPrediction.upsert({
-      where: { participantId_matchId: { participantId, matchId: mId } },
-      update: { predHome: g.predHome, predAway: g.predAway, pdfPts: g.pdfPts ?? null },
-      create: { participantId, matchId: mId, predHome: g.predHome, predAway: g.predAway, pdfPts: g.pdfPts ?? null },
-    });
-  }
+  // Group predictions — bulk insert. Predictions are immutable, so skipDuplicates
+  // keeps this idempotent while being fast/robust over a remote DB connection.
+  await prisma.groupPrediction.createMany({
+    data: seed.groupPreds.map((g) => ({
+      participantId: pid.get(g.slug)!, matchId: matchId.get(g.matchNo)!,
+      predHome: g.predHome, predAway: g.predAway, pdfPts: g.pdfPts ?? null,
+    })),
+    skipDuplicates: true,
+  });
 
-  // Knockout predictions (composite PK [participantId, tier, teamId])
-  for (const k of seed.knockoutPreds) {
-    const participantId = pid.get(k.slug)!, tId = teamId.get(k.team)!;
-    await prisma.knockoutPrediction.upsert({
-      where: { participantId_tier_teamId: { participantId, tier: k.tier as any, teamId: tId } },
-      update: {}, create: { participantId, tier: k.tier as any, teamId: tId },
-    });
-  }
+  // Knockout predictions — bulk insert (immutable; skipDuplicates keeps it idempotent).
+  await prisma.knockoutPrediction.createMany({
+    data: seed.knockoutPreds.map((k) => ({
+      participantId: pid.get(k.slug)!, tier: k.tier as any, teamId: teamId.get(k.team)!,
+    })),
+    skipDuplicates: true,
+  });
 
   // Bonus predictions (PK participantId)
   for (const b of seed.bonusPreds) {
