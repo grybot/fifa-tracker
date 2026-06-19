@@ -66,6 +66,10 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
   // in the mockup. It renders once, before the first zero-cash row.
   const dividerIndex = rows.findIndex((r) => r.prize === 0);
 
+  // Search/company narrow the board to matching punters (hide the rest), keeping
+  // each punter's real rank. The full standings show when nothing is filtered.
+  const visibleRows = filtering ? rows.filter(matches) : rows;
+
   return (
     <>
       <SearchJumpToMe
@@ -89,22 +93,20 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => {
+              {visibleRows.map((r, i) => {
                 const isMe = meSlug != null && r.slug === meSlug;
-                const hit = filtering && matches(r);
-                const dimmed = filtering && !matches(r);
                 const rowClass = [
                   "row",
                   r.top3 ? `top3 r${r.rank}` : "",
                   r.tied ? "tie-band" : "",
                   isMe ? "me-row" : "",
-                  hit ? "match-hit" : "",
-                  dimmed ? "dimmed" : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
 
-                const showDivider = i === dividerIndex;
+                // The danger divider is a property of the full standings — only the
+                // unfiltered view shows it.
+                const showDivider = !filtering && i === dividerIndex;
 
                 const totalTone = isMe ? "led led-c" : "led";
 
@@ -158,6 +160,13 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
                   </Fragment>
                 );
               })}
+              {filtering && visibleRows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="no-match">
+                    No punters match.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

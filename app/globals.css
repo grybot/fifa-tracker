@@ -614,6 +614,13 @@ td.total-cell {
 .tie-band td:first-child {
   box-shadow: inset 3px 0 0 var(--amber-dim);
 }
+.no-match {
+  text-align: center;
+  padding: 30px 12px;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--ash);
+}
 
 /* ME row */
 tr.me-row td {
