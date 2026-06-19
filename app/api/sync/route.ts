@@ -76,28 +76,26 @@ export async function syncOnce(
 
   const ranAt = new Date();
 
-  // --- Skip-when-idle: nothing live and next kickoff far off. ---
-  const live = await prisma.match.count({ where: { status: "LIVE" } });
-  if (live === 0) {
-    const next = await prisma.match.findFirst({
-      where: { status: "SCHEDULED", kickoffUtc: { gte: ranAt } },
-      orderBy: { kickoffUtc: "asc" },
+  // --- Skip-when-idle: only when every kicked-off match is already finalized in
+  //     our DB AND the next kickoff is still beyond the lookahead. A match that has
+  //     kicked off but isn't FINISHED here (the "match ended, not synced yet" case)
+  //     keeps us syncing so results get backfilled promptly. ESPN has no quota, so
+  //     we err toward syncing. ---
+  const horizon = new Date(ranAt.getTime() + IDLE_LOOKAHEAD_MIN * 60_000);
+  const pending = await prisma.match.count({
+    where: { kickoffUtc: { lte: horizon }, status: { notIn: ["FINISHED", "VOID"] } },
+  });
+  if (pending === 0) {
+    const run = await prisma.syncRun.create({
+      data: {
+        ranAt,
+        provider: process.env.SPORTS_API_PROVIDER ?? "espn",
+        status: "skipped",
+        engineVersion: ENGINE_VERSION,
+        notes: "idle: all kicked-off matches finalized; next kickoff beyond lookahead",
+      },
     });
-    const minsToNext = next ? (next.kickoffUtc.getTime() - ranAt.getTime()) / 60_000 : Infinity;
-    if (minsToNext > IDLE_LOOKAHEAD_MIN) {
-      const run = await prisma.syncRun.create({
-        data: {
-          ranAt,
-          provider: process.env.SPORTS_API_PROVIDER ?? "espn",
-          status: "skipped",
-          engineVersion: ENGINE_VERSION,
-          notes: `idle: next kickoff ${
-            Number.isFinite(minsToNext) ? Math.round(minsToNext) + "m away" : "none scheduled"
-          }`,
-        },
-      });
-      return NextResponse.json({ status: "skipped", syncRunId: run.id });
-    }
+    return NextResponse.json({ status: "skipped", syncRunId: run.id });
   }
 
   // --- Fetch live provider data BEFORE the lock/transaction (network I/O must not
