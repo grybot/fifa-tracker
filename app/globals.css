@@ -21,7 +21,7 @@
   --green-soft: #7dffb4;
   --red: #ff4d4d;
   --red-dim: #5e1414;
-  --ash: #97aa9e;
+  --ash: #aabeb2;
   --ash2: #c4d5ca;
   --bone: #e8efe8;
   --me: #34e1ff;
@@ -439,7 +439,7 @@ td.total-cell {
   font-size: 12px;
 }
 .prize.none {
-  color: #3a4a40;
+  color: #94a89c;
   font-size: 12px;
   font-weight: 400;
 }
@@ -692,7 +692,7 @@ tr.dimmed td {
 .breakdown .cell .meta {
   font-size: 8.5px;
   letter-spacing: 0.1em;
-  color: #46584d;
+  color: #aabeb2;
   margin-top: 4px;
   text-transform: uppercase;
 }
@@ -818,7 +818,7 @@ table.results tr:last-child td {
   margin: 0 4px;
 }
 .match .vs {
-  color: #3a4a40;
+  color: #94a89c;
 }
 .sc {
   font-family: var(--mono);
@@ -834,7 +834,7 @@ table.results tr:last-child td {
   color: var(--bone);
 }
 .sc.pend {
-  color: #3a4a40;
+  color: #94a89c;
 }
 .res-ico {
   text-align: center;
@@ -856,10 +856,10 @@ table.results tr:last-child td {
   text-shadow: 0 0 5px var(--amber-glow);
 }
 .res-pts.miss {
-  color: #46584d;
+  color: #aabeb2;
 }
 .res-pts.pend {
-  color: #3a4a40;
+  color: #94a89c;
 }
 tr.ok td {
   background: rgba(43, 255, 136, 0.045);
@@ -979,7 +979,7 @@ tr.part td {
 .bonus .pickrow .lab {
   font-size: 9px;
   letter-spacing: 0.12em;
-  color: #46584d;
+  color: #aabeb2;
   text-transform: uppercase;
 }
 .bonus .pickrow .val {
@@ -1016,7 +1016,7 @@ tr.part td {
   text-shadow: 0 0 6px rgba(43, 255, 136, 0.4);
 }
 .bonus.miss .foot .pts {
-  color: #46584d;
+  color: #aabeb2;
 }
 .bonus .worth {
   position: absolute;
@@ -1024,7 +1024,7 @@ tr.part td {
   right: 12px;
   font-size: 8.5px;
   letter-spacing: 0.12em;
-  color: #3a4a40;
+  color: #94a89c;
 }
 
 /* head-to-head */
