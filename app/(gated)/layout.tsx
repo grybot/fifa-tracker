@@ -43,10 +43,10 @@ export default async function GatedLayout({ children }: { children: ReactNode })
             <span className="pill">{meta.totalParticipants} Entrants</span>
           </div>
           <h1>
-            World Cup <span className="green">&apos;26</span> Office Tote
+            World Cup <span className="green">&apos;26</span> Big Board
           </h1>
           <div className="sub-tag">
-            Predict &middot; Score &middot; Profit <span className="sep">&#47;&#47;</span> Heidmar FC
+            Predict &middot; Score &middot; Profit <span className="sep">&#47;&#47;</span> Big Board FC
             Sweepstake <span className="sep">&#47;&#47;</span> updated {meta.dataAgeLabel}
           </div>
         </header>
@@ -55,7 +55,7 @@ export default async function GatedLayout({ children }: { children: ReactNode })
 
         <footer className="ticker-foot">
           &#9679; Not gambling advice &#9679; Bragging rights are non-refundable &#9679;{" "}
-          <b>WC26 OFFICE TOTE</b> &#9679; &copy; Heidmar FC &#9679;
+          <b>WC26 BIG BOARD</b> &#9679; &copy; Big Board FC &#9679;
         </footer>
       </div>
     </>

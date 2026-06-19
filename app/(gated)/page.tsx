@@ -5,7 +5,7 @@ import { LeaderboardTable, type BoardRow } from "./_components/LeaderboardTable"
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "The Standings · WC26 Office Tote",
+  title: "The Standings · WC26 Big Board",
   robots: { index: false, follow: false },
 };
 

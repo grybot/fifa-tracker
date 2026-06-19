@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "WC26 Office Tote · Live Tracker",
+  title: "WC26 Big Board · Live Tracker",
   description: "Heidmar FC World Cup 2026 sweepstake — retro LED scoreboard.",
   robots: { index: false, follow: false },
 };

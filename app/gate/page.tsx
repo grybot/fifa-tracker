@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Enter the Tote · WC26 Office Tote",
+  title: "Enter the Big Board · WC26 Big Board",
   robots: { index: false, follow: false },
 };
 
@@ -30,8 +30,8 @@ export default async function GatePage({
         <div className="bulbs" />
       </div>
       <div className="gate-card">
-        <h1>Enter the Tote</h1>
-        <div className="gate-sub">WC26 Office Tote &middot; Members Only</div>
+        <h1>Enter the Big Board</h1>
+        <div className="gate-sub">WC26 Big Board &middot; Members Only</div>
         <form className="gate-form" method="post" action="/gate/submit" aria-describedby={hasError ? "gate-error" : undefined}>
           <input type="hidden" name="next" value={next} />
           <label htmlFor="passphrase" className="sr-only">

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   WC26 OFFICE TOTE — Retro LED scoreboard theme
+   WC26 BIG BOARD — Retro LED scoreboard theme
    Ported faithfully from docs/mockups/leaderboard-scoreboard.html
    (approved direction "A · Retro LED scoreboard"). Tailwind handles layout
    utilities; the LED character lives in these CSS variables + component classes.

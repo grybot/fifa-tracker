@@ -30,7 +30,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const card = await getParticipantCard(slug);
   return {
-    title: card ? `${card.name} · My Results vs Actual` : "Player not found · WC26 Office Tote",
+    title: card ? `${card.name} · My Results vs Actual` : "Player not found · WC26 Big Board",
     robots: { index: false, follow: false },
   };
 }
@@ -58,7 +58,7 @@ function quip(card: NonNullable<Awaited<ReturnType<typeof getParticipantCard>>>)
   if (header.inTheMoney) return "In the money, but the chasing pack can smell it. Hold the line.";
   if (header.distanceToCutoff > 0)
     return `${header.distanceToCutoff} point${header.distanceToCutoff === 1 ? "" : "s"} off the cash — one good night away.`;
-  return "Plenty of football left — the tote board has a long memory.";
+  return "Plenty of football left — the big board has a long memory.";
 }
 
 function scoreText(h: number | null, a: number | null): string {
