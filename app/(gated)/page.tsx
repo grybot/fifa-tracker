@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getLeaderboard } from "@/lib/db/leaderboard";
 import { getCarouselStats } from "@/lib/db/stats";
 import { LeaderboardTable, type BoardRow } from "./_components/LeaderboardTable";
@@ -49,6 +50,9 @@ export default async function LeaderboardPage() {
 
   return (
     <>
+      <Link href="/war-room" className="wr-cta">
+        <span className="dot" aria-hidden="true" />⚡ Enter the War Room — live match-day board ▶
+      </Link>
       <div className="plate">
         <span className="plate-num">01</span>
         <h2>The Standings</h2>

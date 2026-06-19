@@ -95,7 +95,9 @@ export function roundToTier(round: string): Tier | null {
  *      knockout berth — the organizer's rule, and what put Mexico through first)
  *    - top-2 of every FULLY-PLAYED group → R32
  *    - any real team appearing in a bracket fixture → the tier it reached
- *    - a FINISHED final's winner → CHAMPION
+ *    - the final's winner → CHAMPION (the leader of a LIVE final when `provisional`,
+ *      so the War Room's "if it ended now" board is consistent — both teams already
+ *      get FINALIST credit for reaching the final)
  *  OVERRIDE: the curated list is unioned on top, so organizer-announced early
  *  clinchers (and hand-picked best-thirds) match the official sheet before the auto
  *  layer can see them.
@@ -107,6 +109,7 @@ export function deriveQualifiers(
   fixtures: ProviderFixture[],
   standings: ProviderStanding[],
   override: Partial<Record<Tier, string[]>> = QUALIFIER_OVERRIDE,
+  provisional = false,
 ): Qualifiers {
   const out: Qualifiers = {};
   const add = (tier: Tier, team: string) => (out[tier] ??= new Set<string>()).add(team);
@@ -133,14 +136,15 @@ export function deriveQualifiers(
     for (const r of [...rows].sort((a, b) => a.rank - b.rank).slice(0, 2)) add("R32", r.team);
   }
 
-  // AUTO 2 — bracket fixtures → the tier each real participating team reached;
-  //          a finished final's winner → CHAMPION.
+  // AUTO 2 — bracket fixtures → the tier each real participating team reached; the
+  //          final's winner → CHAMPION (its current leader too, in provisional mode).
   for (const f of fixtures) {
     const tier = roundToTier(f.round);
     if (!tier) continue;
     if (realTeams.has(f.home)) add(tier, f.home);
     if (realTeams.has(f.away)) add(tier, f.away);
-    if (tier === "FINALIST" && f.status === "FINISHED" && f.homeGoals != null && f.awayGoals != null) {
+    const finalDecided = f.status === "FINISHED" || (provisional && f.status === "LIVE");
+    if (tier === "FINALIST" && finalDecided && f.homeGoals != null && f.awayGoals != null) {
       const winner = f.homeGoals > f.awayGoals ? f.home : f.awayGoals > f.homeGoals ? f.away : null;
       if (winner && realTeams.has(winner)) add("CHAMPION", winner);
     }
@@ -190,16 +194,21 @@ export function buildSyncPlan(input: {
   ourMatches: OurMatch[];
   participants: ParticipantInput[];
   fifa: Map<string, number>;
+  /** Score in-progress (LIVE) matches as if they had ended at the current scoreline
+   *  — the War Room provisional board. The persisting sync path leaves this off so
+   *  only FINISHED results count. `plan.actuals` keeps the real statuses regardless,
+   *  so persistence is unaffected. */
+  provisional?: boolean;
 }): SyncPlan {
-  const { fixtures, standings, scorers, ourMatches, participants, fifa } = input;
+  const { fixtures, standings, scorers, ourMatches, participants, fifa, provisional } = input;
   const actuals = reconcileActuals(fixtures, ourMatches);
   const bonusActual = deriveBonusActual(standings, scorers, fifa);
-  const qualifiers = deriveQualifiers(fixtures, standings);
+  const qualifiers = deriveQualifiers(fixtures, standings, undefined, provisional);
 
   const world: WorldState = {
     matches: actuals.map((a) => ({
       matchNo: a.matchNo,
-      status: a.status,
+      status: provisional && a.status === "LIVE" ? "FINISHED" : a.status,
       actualHome: a.homeGoals,
       actualAway: a.awayGoals,
     })),

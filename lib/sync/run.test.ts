@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { deriveQualifiers, roundToTier } from "./run";
+import { buildSyncPlan, deriveQualifiers, roundToTier } from "./run";
 import type { ProviderFixture, ProviderStanding } from "@/lib/providers/types";
+import type { ParticipantInput } from "@/lib/scoring/engine";
 
 const stand = (team: string, group: string, played: number, rank: number): ProviderStanding => ({
   team,
@@ -30,6 +31,54 @@ const fixture = (round: string, home: string, away: string, extra?: Partial<Prov
   awayGoals: null,
   round,
   ...extra,
+});
+
+describe("buildSyncPlan provisional scoring", () => {
+  const ourMatches = [{ matchNo: 1, home: "Mexico", away: "Croatia" }];
+  const participant: ParticipantInput = {
+    slug: "p1",
+    group: [{ matchNo: 1, predHome: 2, predAway: 0 }],
+    knockout: [],
+    bonus: { bestScoringTeam: null, worstTeam: null, bestThird: null, topScorer: null },
+  };
+  const liveFixture = fixture("group-stage", "Mexico", "Croatia", {
+    status: "LIVE",
+    homeGoals: 2,
+    awayGoals: 0,
+  });
+  const base = {
+    standings: [] as ProviderStanding[],
+    scorers: [],
+    ourMatches,
+    participants: [participant],
+    fifa: new Map<string, number>(),
+  };
+
+  it("does NOT score an in-progress match by default", () => {
+    const plan = buildSyncPlan({ ...base, fixtures: [liveFixture] });
+    expect(plan.scored[0].total).toBe(0);
+  });
+
+  it("scores an in-progress match as if it ended now when provisional", () => {
+    const plan = buildSyncPlan({ ...base, fixtures: [liveFixture], provisional: true });
+    expect(plan.scored[0]).toMatchObject({ slug: "p1", groupPts: 3, total: 3 });
+  });
+
+  it("keeps the real LIVE status in plan.actuals so persistence is unaffected", () => {
+    const plan = buildSyncPlan({ ...base, fixtures: [liveFixture], provisional: true });
+    expect(plan.actuals.find((a) => a.matchNo === 1)?.status).toBe("LIVE");
+  });
+
+  it("provisionally crowns the leader of a LIVE final CHAMPION (but not by default)", () => {
+    const finalFixture = fixture("Final", "Mexico", "Croatia", { status: "LIVE", homeGoals: 2, awayGoals: 1 });
+    const standings = [stand("Mexico", "A", 0, 1), stand("Croatia", "A", 0, 2)];
+    const prov = buildSyncPlan({ ...base, fixtures: [finalFixture], standings, provisional: true });
+    expect(prov.qualifiers.CHAMPION?.has("Mexico")).toBe(true);
+    expect(prov.qualifiers.FINALIST?.has("Croatia")).toBe(true);
+    const settled = buildSyncPlan({ ...base, fixtures: [finalFixture], standings });
+    expect(settled.qualifiers.CHAMPION?.has("Mexico")).toBeFalsy();
+    expect(settled.qualifiers.FINALIST?.has("Mexico")).toBe(true); // reached the final regardless
+  });
 });
 
 describe("roundToTier", () => {
