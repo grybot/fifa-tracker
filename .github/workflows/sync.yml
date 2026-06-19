@@ -1,0 +1,27 @@
+name: Live Sync
+
+# Pings the deployed /api/sync on a schedule so the leaderboard tracks live
+# results. /api/sync is cheap when idle (it short-circuits with "skipped" when
+# no match is live), so a ~10-min cadence is plenty and stays within free CI.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {} # allows a manual run from the Actions tab
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger /api/sync
+        env:
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+          SYNC_URL: ${{ vars.SYNC_URL || 'https://fifa-tracker-production.up.railway.app/api/sync' }}
+        run: |
+          if [ -z "$SYNC_SECRET" ]; then
+            echo "::error::SYNC_SECRET repo secret is not set"; exit 1
+          fi
+          code=$(curl -sS -o /tmp/out.json -w "%{http_code}" -X POST "$SYNC_URL" \
+            -H "Authorization: Bearer $SYNC_SECRET")
+          echo "HTTP $code"; cat /tmp/out.json; echo
+          # 200 = synced/skipped, 409 = a sync already running (both fine)
+          if [ "$code" != "200" ] && [ "$code" != "409" ]; then exit 1; fi
