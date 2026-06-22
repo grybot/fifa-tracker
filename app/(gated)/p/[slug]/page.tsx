@@ -13,6 +13,9 @@ import {
 import { streakNote } from "@/lib/quirk";
 import { RivalPicker } from "./_components/RivalPicker";
 import { RememberMe } from "./_components/RememberMe";
+import { buildLedger, buildCeiling } from "@/lib/db/ledger";
+import { Ledger } from "./_components/Ledger";
+import { CeilingCard } from "./_components/CeilingCard";
 
 export const dynamic = "force-dynamic";
 
@@ -163,6 +166,8 @@ export default async function PlayerPage({
 
   const { header, group, bonus } = card;
   const streak = streakNote(currentStreak(group.rows));
+  const ledger = buildLedger(card);
+  const ceiling = buildCeiling(card);
 
   return (
     <>
@@ -216,6 +221,11 @@ export default async function PlayerPage({
         </div>
 
         <div className="mystrip">
+          {header.prevRank != null && header.prevRank !== header.rank && (
+            <span className={`mymove ${header.rank < header.prevRank ? "up" : "down"}`}>
+              {header.rank < header.prevRank ? "▲" : "▼"} {Math.abs(header.prevRank - header.rank)} since the last results
+            </span>
+          )}
           {streak && (
             <span className="streak">
               <span className="fire">🔥</span> {streak}
@@ -225,6 +235,16 @@ export default async function PlayerPage({
           <span className={`ifnow ${header.prize === 0 ? "none" : ""}`.trim()}>{header.ifItEndedNow}</span>
         </div>
       </div>
+
+      <CeilingCard ceiling={ceiling} />
+
+      <div className="plate">
+        <span className="plate-num">03</span>
+        <h2>Matchday Ledger</h2>
+        <span className="rule" />
+        <span className="ledger-meta">newest first</span>
+      </div>
+      <Ledger events={ledger} />
 
       {/* ===== HEAD-TO-HEAD PICKER (directly below header) ===== */}
       <RivalPicker
@@ -346,64 +366,66 @@ export default async function PlayerPage({
         )}
 
         {/* ③ MATCHES */}
-        <details className="cmp-sec" open>
-          <summary className="cmp-summary">
-            <span className="cmp-aff" aria-hidden="true" />
-            <span className="cmp-sec-title">Matches</span>
-            <span className="cmp-sec-pts">+{header.groupPts}</span>
-            <span className="cmp-sec-meta">Group stage · scoreline vs actual</span>
-          </summary>
+        {cmp.hasRival && (
+          <details className="cmp-sec" open>
+            <summary className="cmp-summary">
+              <span className="cmp-aff" aria-hidden="true" />
+              <span className="cmp-sec-title">Matches</span>
+              <span className="cmp-sec-pts">+{header.groupPts}</span>
+              <span className="cmp-sec-meta">Group stage · scoreline vs actual</span>
+            </summary>
 
-          <div className="cmp-rows" role="table" aria-label="Match scoreline comparison">
-            <div className="cmp-row head" role="row">
-              <span className="cmp-rowlabel" role="columnheader">
-                Fixture
-              </span>
-              <span className="cmp-colhead mine" role="columnheader">
-                {card.name}
-              </span>
-              <span className="cmp-colhead actual" role="columnheader">
-                Actual
-              </span>
-              {cmp.hasRival && (
-                <span className="cmp-colhead rival" role="columnheader">
-                  {rivalCard!.name}
+            <div className="cmp-rows" role="table" aria-label="Match scoreline comparison">
+              <div className="cmp-row head" role="row">
+                <span className="cmp-rowlabel" role="columnheader">
+                  Fixture
                 </span>
-              )}
-            </div>
-
-            {cmp.matches.map((m) => (
-              <div className={`cmp-row ${RESULT_CLASS[m.status]}`} role="row" key={m.matchNo}>
-                <span className="cmp-rowlabel fixture" role="rowheader">
-                  <span className="flag" aria-hidden="true">
-                    {m.homeFlag ?? ""}
-                  </span>
-                  {m.home}
-                  <span className="vs"> v </span>
-                  {m.away}
-                  <span className="flag" aria-hidden="true">
-                    {m.awayFlag ?? ""}
-                  </span>
+                <span className="cmp-colhead mine" role="columnheader">
+                  {card.name}
                 </span>
-                <span className="cmp-colcell" role="cell">
-                  <MatchPickCell cell={m.mine} tone="mine" />
-                </span>
-                <span className="cmp-colcell" role="cell">
-                  <div className="cmp-cell actual">
-                    <span className={`cmp-score ${m.status === "pending" ? "pend" : ""}`.trim()}>
-                      {m.status === "pending" ? "—" : scoreText(m.actualHome, m.actualAway)}
-                    </span>
-                  </div>
+                <span className="cmp-colhead actual" role="columnheader">
+                  Actual
                 </span>
                 {cmp.hasRival && (
-                  <span className="cmp-colcell" role="cell">
-                    <MatchPickCell cell={m.rival!} tone="rival" />
+                  <span className="cmp-colhead rival" role="columnheader">
+                    {rivalCard!.name}
                   </span>
                 )}
               </div>
-            ))}
-          </div>
-        </details>
+
+              {cmp.matches.map((m) => (
+                <div className={`cmp-row ${RESULT_CLASS[m.status]}`} role="row" key={m.matchNo}>
+                  <span className="cmp-rowlabel fixture" role="rowheader">
+                    <span className="flag" aria-hidden="true">
+                      {m.homeFlag ?? ""}
+                    </span>
+                    {m.home}
+                    <span className="vs"> v </span>
+                    {m.away}
+                    <span className="flag" aria-hidden="true">
+                      {m.awayFlag ?? ""}
+                    </span>
+                  </span>
+                  <span className="cmp-colcell" role="cell">
+                    <MatchPickCell cell={m.mine} tone="mine" />
+                  </span>
+                  <span className="cmp-colcell" role="cell">
+                    <div className="cmp-cell actual">
+                      <span className={`cmp-score ${m.status === "pending" ? "pend" : ""}`.trim()}>
+                        {m.status === "pending" ? "—" : scoreText(m.actualHome, m.actualAway)}
+                      </span>
+                    </div>
+                  </span>
+                  {cmp.hasRival && (
+                    <span className="cmp-colcell" role="cell">
+                      <MatchPickCell cell={m.rival!} tone="rival" />
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
     </>
   );
