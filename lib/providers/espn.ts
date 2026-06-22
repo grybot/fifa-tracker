@@ -137,18 +137,32 @@ export class EspnProvider implements ResultsProvider {
 
   async getScorers(): Promise<ProviderScorer[]> {
     const fixtures = await this.getFixtures();
+    const finished = fixtures.filter((x) => x.status === "FINISHED");
     const tally = new Map<string, number>();
-    for (const f of fixtures.filter((x) => x.status === "FINISHED")) {
-      const sum = await fetchJson<EspnSummary>(`${SITE}/summary?event=${f.externalId}`);
-      for (const ev of sum.keyEvents ?? []) {
-        const typeText = ev.type?.text ?? "";
-        const isGoal = ev.scoringPlay === true || /goal/i.test(typeText);
-        // Own goals credit the scorer's own team, not a striker tally; exclude them
-        // along with missed/saved penalties.
-        if (!isGoal || /own goal|penalty (missed|saved)/i.test(typeText)) continue;
-        // ESPN puts the goalscorer first in `participants[]` (assister second).
-        const scorer = ev.participants?.[0]?.athlete?.displayName;
-        if (scorer) tally.set(scorer, (tally.get(scorer) ?? 0) + 1);
+    // Fetch match summaries in bounded-concurrency batches. A sequential per-match
+    // loop here was the War Room's cold bottleneck (~5s for ~28 matches, and it grows
+    // every round); batching cuts it to a few round-trips. A failed summary degrades
+    // to null rather than sinking the whole tally.
+    const CONCURRENCY = 8;
+    for (let i = 0; i < finished.length; i += CONCURRENCY) {
+      const summaries = await Promise.all(
+        finished
+          .slice(i, i + CONCURRENCY)
+          .map((f) =>
+            fetchJson<EspnSummary>(`${SITE}/summary?event=${f.externalId}`).catch(() => null),
+          ),
+      );
+      for (const sum of summaries) {
+        for (const ev of sum?.keyEvents ?? []) {
+          const typeText = ev.type?.text ?? "";
+          const isGoal = ev.scoringPlay === true || /goal/i.test(typeText);
+          // Own goals credit the scorer's own team, not a striker tally; exclude them
+          // along with missed/saved penalties.
+          if (!isGoal || /own goal|penalty (missed|saved)/i.test(typeText)) continue;
+          // ESPN puts the goalscorer first in `participants[]` (assister second).
+          const scorer = ev.participants?.[0]?.athlete?.displayName;
+          if (scorer) tally.set(scorer, (tally.get(scorer) ?? 0) + 1);
+        }
       }
     }
     return [...tally]
