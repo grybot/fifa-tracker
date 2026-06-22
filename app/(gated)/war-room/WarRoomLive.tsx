@@ -165,7 +165,6 @@ export function WarRoomLive({ initial }: { initial: WarRoomBoard }) {
                 <th>Punter</th>
                 <th className="c">{colLabel}</th>
                 <th className="r">Pts</th>
-                <th className="r">Payout</th>
               </tr>
             </thead>
             <tbody>
@@ -200,7 +199,7 @@ export function WarRoomLive({ initial }: { initial: WarRoomBoard }) {
             )}
           </div>
           <div>
-            Provisional · top {cutoffRank} paid ·{" "}
+            Provisional · top {cutoffRank} make the cut ·{" "}
             <span suppressHydrationWarning>
               refreshed {new Date(board.computedAt).toLocaleTimeString()}
             </span>
@@ -246,7 +245,7 @@ function WarRoomRowView({
     <Fragment>
       {showDivider && (
         <tr className="danger-divider" aria-hidden="true">
-          <td colSpan={5}>
+          <td colSpan={4}>
             <div className="bar">
               <span className="ln" />
               <span>⚠ Danger Zone · {cutoffRank}th = Last Paid Spot</span>
@@ -300,11 +299,6 @@ function WarRoomRowView({
         </td>
         <td className="total-cell">
           <span className={`total led${isMe ? " led-c" : ""}`}>{r.total}</span>
-        </td>
-        <td className="prize-cell">
-          <span className={`prize ${r.refund ? "refund" : ""} ${r.prize === 0 && !r.refund ? "none" : ""}`.trim()}>
-            {r.prize > 0 ? `€${r.prize}` : r.refund ? "€20" : "—"}
-          </span>
         </td>
       </tr>
     </Fragment>

@@ -89,7 +89,6 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
                 <th>Punter</th>
                 <th className="c">24h</th>
                 <th className="r">Pts</th>
-                <th className="r">Payout</th>
               </tr>
             </thead>
             <tbody>
@@ -114,7 +113,7 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
                   <Fragment key={r.slug}>
                     {showDivider && (
                       <tr className="danger-divider" aria-hidden="true">
-                        <td colSpan={5}>
+                        <td colSpan={4}>
                           <div className="bar">
                             <span className="ln" />
                             <span>⚠ Danger Zone · 10th = Last Paid Spot</span>
@@ -148,21 +147,13 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
                       <td className="total-cell">
                         <span className={`total ${totalTone}`}>{r.total}</span>
                       </td>
-                      <td className="prize-cell">
-                        <span
-                          className={`prize ${r.refund ? "refund" : ""} ${r.prizeLabel === "—" ? "none" : ""}`.trim()}
-                        >
-                          {r.prizeLabel}
-                        </span>
-                        {r.prizeNote && <span className="prize-note">{r.prizeNote}</span>}
-                      </td>
                     </tr>
                   </Fragment>
                 );
               })}
               {filtering && visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="no-match">
+                  <td colSpan={4} className="no-match">
                     No punters match.
                   </td>
                 </tr>
@@ -176,10 +167,10 @@ export function LeaderboardTable({ rows }: { rows: BoardRow[] }) {
               <i>▲▼</i> 24h movement
             </span>
             <span>
-              <i>TIE</i> pooled prize split
+              <i>TIE</i> shared place
             </span>
           </div>
-          <div>Prize pool · top 10 paid</div>
+          <div>Top 10 make the cut</div>
         </div>
       </div>
     </>
