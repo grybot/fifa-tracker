@@ -1128,10 +1128,9 @@ tr.part td {
 .ceiling-stage { font-family: var(--mono); font-size: 12px; color: var(--bone); font-variant-numeric: tabular-nums; }
 .ceiling-stage i { font-style: normal; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ash2); margin-right: 5px; }
 
-.ledger { display: flex; flex-direction: column; }
-.led-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #233a2b; border-top: none; background: var(--panel); }
-.led-row:first-child { border-top: 1px solid #233a2b; border-radius: 4px 4px 0 0; }
-.led-row:last-child { border-radius: 0 0 4px 4px; }
+.ledger { display: flex; flex-direction: column; border: 1px solid #233a2b; border-radius: 4px; overflow: hidden; }
+.led-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid #233a2b; background: var(--panel); }
+.ledger > .led-row:first-child { border-top: none; }
 .led-row.fresh { background: linear-gradient(90deg, rgba(255,182,39,.06), transparent); box-shadow: inset 3px 0 0 var(--amber); }
 .led-row .fix { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .led-row .teams { font-size: 13px; letter-spacing: 0.02em; text-transform: uppercase; color: var(--bone); }
@@ -1142,6 +1141,15 @@ tr.part td {
 .led-row .pts.exact { color: var(--gold); }
 .led-row .pts.outcome { color: var(--green-soft); }
 .led-row .pts.miss { color: var(--ash-none); }
+/* collapsible older events — newest 5 shown by default, rest behind the toggle */
+.led-more { background: var(--panel); }
+.led-toggle { border-top: 1px solid #233a2b; padding: 10px 14px; text-align: center; cursor: pointer; list-style: none; user-select: none; font-family: var(--display); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber-text); background: var(--panel2); }
+.led-toggle::-webkit-details-marker { display: none; }
+.led-toggle:hover { color: var(--amber); }
+.led-more[open] > .led-toggle { color: var(--ash2); }
+.led-toggle .more-hide { display: none; }
+.led-more[open] .more-show { display: none; }
+.led-more[open] .more-hide { display: inline; }
 
 /* ===== war room (live provisional board) ===== */
 .wr-plate {
