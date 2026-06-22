@@ -64,6 +64,18 @@ const TTL_MS = 15_000;
 let cache: { at: number; board: WarRoomBoard } | null = null;
 let inflight: Promise<WarRoomBoard> | null = null;
 
+// loadState pulls ~16k FROZEN predictions plus the static match/team tables — none
+// of which change during play (live scores come from ESPN, not here) — so cache it
+// well past the 15s board TTL to keep cold recomputes cheap.
+const STATE_TTL_MS = 5 * 60_000;
+let stateCache: { at: number; state: Awaited<ReturnType<typeof loadState>> } | null = null;
+async function loadStateCached() {
+  if (stateCache && Date.now() - stateCache.at < STATE_TTL_MS) return stateCache.state;
+  const state = await loadState(prisma);
+  stateCache = { at: Date.now(), state };
+  return state;
+}
+
 export async function getWarRoomBoard(): Promise<WarRoomBoard> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.board;
   if (inflight) return inflight;
@@ -82,10 +94,17 @@ export async function getWarRoomBoard(): Promise<WarRoomBoard> {
 }
 
 async function computeBoard(): Promise<WarRoomBoard> {
-  const [loaded, persisted, teams] = await Promise.all([
-    loadState(prisma),
+  const provider = getProvider();
+  // Everything concurrently: cached frozen predictions, the live baseline scores,
+  // team codes, and the 3 ESPN feeds. Previously the DB load and the ESPN fetch ran
+  // sequentially (the ~5s cold cost); now the cold time is max(DB, ESPN), not sum.
+  const [loaded, persisted, teams, espn] = await Promise.all([
+    loadStateCached(),
     prisma.participantScore.findMany({ include: { participant: { include: { company: true } } } }),
     prisma.team.findMany({ select: { name: true, code: true } }),
+    Promise.all([provider.getFixtures(), provider.getStandings(), provider.getScorers()])
+      .then(([fixtures, standings, scorers]) => ({ fixtures, standings, scorers }))
+      .catch(() => null),
   ]);
 
   const settled = new Map(
@@ -102,22 +121,17 @@ async function computeBoard(): Promise<WarRoomBoard> {
   const codeByName = new Map(teams.map((t) => [t.name, t.code]));
   const matchByNo = new Map(loaded.ourMatches.map((m) => [m.matchNo, m]));
 
-  // Provisional scoring from live ESPN. If the feed is unavailable, degrade to the
-  // settled board (zero swing, no live fixtures) so the page always renders.
+  // Provisional scoring from the live ESPN feeds fetched above. If the feed was
+  // unavailable (espn === null), degrade to the settled board (zero swing, no live
+  // fixtures) so the page always renders.
   let provScored: Map<string, { rank: number; total: number }> | null = null;
   let liveFixtures: WarRoomFixture[] = [];
-  let feedOk = true;
-  try {
-    const provider = getProvider();
-    const [fixtures, standings, scorers] = await Promise.all([
-      provider.getFixtures(),
-      provider.getStandings(),
-      provider.getScorers(),
-    ]);
+  const feedOk = espn !== null;
+  if (espn) {
     const plan = buildSyncPlan({
-      fixtures,
-      standings,
-      scorers,
+      fixtures: espn.fixtures,
+      standings: espn.standings,
+      scorers: espn.scorers,
       ourMatches: loaded.ourMatches,
       participants: loaded.participants,
       fifa: loaded.fifa,
@@ -158,8 +172,6 @@ async function computeBoard(): Promise<WarRoomBoard> {
         };
       })
       .sort((x, y) => x.matchNo - y.matchNo);
-  } catch {
-    feedOk = false;
   }
 
   const provList = provScored
