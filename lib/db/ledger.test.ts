@@ -1,0 +1,72 @@
+import { describe, it, expect } from "vitest";
+import { buildLedger } from "./ledger";
+import type { ParticipantCard } from "./participant";
+
+// Minimal card factory — only the fields buildLedger reads.
+function card(over: Partial<ParticipantCard> = {}): ParticipantCard {
+  return {
+    slug: "p1", name: "P One", company: null, fieldSize: 10,
+    header: { rank: 1, prevRank: 1, total: 0, groupPts: 0, knockoutPts: 0, bonusPts: 0,
+      title: "", prize: 0, refund: false, refundValue: 0, ifItEndedNow: "", distanceToCutoff: 0, inTheMoney: true },
+    group: { rows: [], played: 0, biggestHit: null, biggestMiss: null },
+    knockout: [],
+    knockoutStarted: false,
+    bonus: [],
+    rivalsAvailable: [],
+    ...over,
+  } as ParticipantCard;
+}
+
+const gRow = (matchNo: number, kickoff: string, result: "exact" | "outcome" | "miss" | "pending", pts: number) => ({
+  matchNo, kickoffUtc: kickoff, home: "A", away: "B", homeFlag: "🅰", awayFlag: "🅱",
+  homeCode: "A", awayCode: "B", predHome: 1, predAway: 0, actualHome: 1, actualAway: 0,
+  status: result === "pending" ? "SCHEDULED" : "FINISHED", result, pts,
+});
+
+describe("buildLedger", () => {
+  it("emits one event per DECIDED match, newest kickoff first, skipping pending", () => {
+    const c = card({ group: { rows: [
+      gRow(1, "2026-06-11T18:00:00Z", "exact", 3),
+      gRow(2, "2026-06-13T18:00:00Z", "miss", 0),
+      gRow(3, "2026-07-01T18:00:00Z", "pending", 0),
+    ], played: 2, biggestHit: null, biggestMiss: null } });
+    const ev = buildLedger(c);
+    expect(ev.map((e) => e.kind)).toEqual(["match", "match"]);
+    expect(ev.map((e) => (e as { matchNo: number }).matchNo)).toEqual([2, 1]); // newest kickoff first
+    expect(ev[1]).toMatchObject({ kind: "match", status: "exact", pts: 3 });
+  });
+
+  it("includes banked knockout + hit bonus, and floats them above matches", () => {
+    const c = card({
+      group: { rows: [gRow(1, "2026-06-11T18:00:00Z", "outcome", 1)], played: 1, biggestHit: null, biggestMiss: null },
+      knockout: [
+        { tier: "R32", label: "Round of 32", pointsEach: 4, picks: [
+          { team: "Mexico", flag: "🇲🇽", code: "MEX", state: "banked" },
+          { team: "Spain", flag: "🇪🇸", code: "ESP", state: "pending" },
+        ] },
+      ],
+      bonus: [
+        { key: "WORST", label: "Worst Team", myPick: "Curaçao", myPickFlag: "🇨🇼", actual: "Curaçao", actualFlag: "🇨🇼", hit: true, decidedAt: "2026-06-20T12:00:00Z", pts: 16 },
+        { key: "TOP_SCORER", label: "Top Scorer", myPick: "Mbappe", myPickFlag: null, actual: null, actualFlag: null, hit: null, decidedAt: null, pts: 0 },
+      ],
+    });
+    const ev = buildLedger(c);
+    const kinds = ev.map((e) => e.kind);
+    expect(kinds.filter((k) => k === "knockout")).toHaveLength(1); // only banked
+    expect(kinds.filter((k) => k === "bonus")).toHaveLength(1);    // only hit
+    expect(kinds.filter((k) => k === "match")).toHaveLength(1);
+    expect(kinds[kinds.length - 1]).toBe("match"); // match sorts below the recent knockout/bonus
+    const ko = ev.find((e) => e.kind === "knockout")!;
+    expect(ko).toMatchObject({ team: "Mexico", tierLabel: "Round of 32", pts: 4 });
+  });
+
+  it("marks the freshest event", () => {
+    const c = card({ group: { rows: [
+      gRow(1, "2026-06-11T18:00:00Z", "exact", 3),
+      gRow(2, "2026-06-13T18:00:00Z", "outcome", 1),
+    ], played: 2, biggestHit: null, biggestMiss: null } });
+    const ev = buildLedger(c);
+    expect(ev[0].fresh).toBe(true);
+    expect(ev[1].fresh).toBe(false);
+  });
+});
