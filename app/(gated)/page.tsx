@@ -4,7 +4,6 @@ import { getLeaderboard } from "@/lib/db/leaderboard";
 import { getCarouselStats } from "@/lib/db/stats";
 import { LeaderboardTable, type BoardRow } from "./_components/LeaderboardTable";
 import { StatsCarousel } from "./_components/StatsCarousel";
-import { MyPositionLink } from "./_components/MyPositionLink";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +50,6 @@ export default async function LeaderboardPage() {
 
   return (
     <>
-      <MyPositionLink />
       <Link href="/war-room" className="wr-cta">
         <span className="dot" aria-hidden="true" />⚡ Enter the War Room — live match-day board ▶
       </Link>

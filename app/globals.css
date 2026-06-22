@@ -2074,4 +2074,3 @@ td.move-cell {
   }
 }
 
-.mypos-link { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 14px; border: 1px solid var(--me); border-radius: 4px; font-family: var(--display); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--me); background: linear-gradient(90deg, rgba(52,225,255,.1), transparent); }
