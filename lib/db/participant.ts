@@ -64,6 +64,7 @@ export type BonusEntry = {
   actualFlag: string | null;
   hit: boolean | null; // null = not yet decided
   decidedAt: string | null; // ISO when this bonus settled; ledger sort key
+  provisional: boolean; // false only once the answer is FINAL; provisional/open answers stay attainable
   pts: number;
 };
 
@@ -252,6 +253,7 @@ type BonusActuals = {
   highestScoringTeam: string | null;
   worstTeam: string | null;
   decidedAt: Record<BonusKey, string | null>;
+  provisional: Record<BonusKey, boolean>;
 };
 
 /**
@@ -265,6 +267,10 @@ async function resolveBonusActuals(): Promise<BonusActuals> {
   if (rows.length > 0) {
     const byKey = new Map(rows.map((r) => [r.key, r.notes ?? null]));
     const decidedByKey = new Map(rows.map((r) => [r.key, r.decidedAt ? r.decidedAt.toISOString() : null]));
+    // A bonus stays attainable until its answer is FINAL (provisional === false). A key
+    // with no row hasn't been answered at all, so it's still open (default true).
+    const provByKey = new Map(rows.map((r) => [r.key, r.provisional]));
+    const prov = (key: BonusKey) => provByKey.get(key) ?? true;
     return {
       topScorer: byKey.get("TOP_SCORER") ?? null,
       bestThird: byKey.get("BEST_THIRD") ?? null,
@@ -275,6 +281,12 @@ async function resolveBonusActuals(): Promise<BonusActuals> {
         BEST_THIRD: decidedByKey.get("BEST_THIRD") ?? null,
         HIGHEST_SCORING: decidedByKey.get("HIGHEST_SCORING") ?? null,
         WORST: decidedByKey.get("WORST") ?? null,
+      },
+      provisional: {
+        TOP_SCORER: prov("TOP_SCORER"),
+        BEST_THIRD: prov("BEST_THIRD"),
+        HIGHEST_SCORING: prov("HIGHEST_SCORING"),
+        WORST: prov("WORST"),
       },
     };
   }
@@ -287,9 +299,15 @@ async function resolveBonusActuals(): Promise<BonusActuals> {
       highestScoringTeam: snap.highestScoringTeam ?? null,
       worstTeam: snap.worstTeam ?? null,
       decidedAt: { TOP_SCORER: null, BEST_THIRD: null, HIGHEST_SCORING: null, WORST: null },
+      provisional: {
+        TOP_SCORER: snap.topScorer == null,
+        BEST_THIRD: snap.bestThird == null,
+        HIGHEST_SCORING: snap.highestScoringTeam == null,
+        WORST: snap.worstTeam == null,
+      },
     };
   } catch {
-    return { topScorer: null, bestThird: null, highestScoringTeam: null, worstTeam: null, decidedAt: { TOP_SCORER: null, BEST_THIRD: null, HIGHEST_SCORING: null, WORST: null } };
+    return { topScorer: null, bestThird: null, highestScoringTeam: null, worstTeam: null, decidedAt: { TOP_SCORER: null, BEST_THIRD: null, HIGHEST_SCORING: null, WORST: null }, provisional: { TOP_SCORER: true, BEST_THIRD: true, HIGHEST_SCORING: true, WORST: true } };
   }
 }
 
@@ -487,6 +505,7 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
       actualFlag: isTeam ? flagForTeamName(d.actual) : null,
       hit,
       decidedAt: bonusActual.decidedAt[d.key],
+      provisional: bonusActual.provisional[d.key],
       pts: hit ? BONUS_POINTS : 0,
     };
   });

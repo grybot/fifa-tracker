@@ -46,8 +46,8 @@ describe("buildLedger", () => {
         ] },
       ],
       bonus: [
-        { key: "WORST", label: "Worst Team", myPick: "Curaçao", myPickFlag: "🇨🇼", actual: "Curaçao", actualFlag: "🇨🇼", hit: true, decidedAt: "2026-06-20T12:00:00Z", pts: 16 },
-        { key: "TOP_SCORER", label: "Top Scorer", myPick: "Mbappe", myPickFlag: null, actual: null, actualFlag: null, hit: null, decidedAt: null, pts: 0 },
+        { key: "WORST", label: "Worst Team", myPick: "Curaçao", myPickFlag: "🇨🇼", actual: "Curaçao", actualFlag: "🇨🇼", hit: true, decidedAt: "2026-06-20T12:00:00Z", provisional: false, pts: 16 },
+        { key: "TOP_SCORER", label: "Top Scorer", myPick: "Mbappe", myPickFlag: null, actual: null, actualFlag: null, hit: null, decidedAt: null, provisional: true, pts: 0 },
       ],
     });
     const ev = buildLedger(c);
@@ -94,8 +94,8 @@ describe("buildCeiling", () => {
         ] },
       ],
       bonus: [
-        { key: "WORST", label: "Worst Team", myPick: "Curaçao", myPickFlag: null, actual: "Curaçao", actualFlag: null, hit: true, decidedAt: "2026-06-20T12:00:00Z", pts: 16 }, // settled → 0
-        { key: "TOP_SCORER", label: "Top Scorer", myPick: "Mbappe", myPickFlag: null, actual: null, actualFlag: null, hit: null, decidedAt: null, pts: 0 }, // open + picked → +16
+        { key: "WORST", label: "Worst Team", myPick: "Curaçao", myPickFlag: null, actual: "Curaçao", actualFlag: null, hit: true, decidedAt: "2026-06-20T12:00:00Z", provisional: false, pts: 16 }, // banked hit → 0
+        { key: "TOP_SCORER", label: "Top Scorer", myPick: "Mbappe", myPickFlag: null, actual: null, actualFlag: null, hit: null, decidedAt: null, provisional: true, pts: 0 }, // open + picked → +16
       ],
     });
     const ceil = buildCeiling(c);
@@ -104,5 +104,22 @@ describe("buildCeiling", () => {
     expect(ceil.bonus).toBe(16);      // 1 open picked bonus × 16
     expect(ceil.attainable).toBe(58);
     expect(ceil.ceiling).toBe(88);    // 30 current + 58
+  });
+
+  it("counts provisional (still-flippable) picked bonuses, even ones currently missed, but not finally-locked ones", () => {
+    const c = card({
+      header: { rank: 5, prevRank: 5, total: 16, groupPts: 0, knockoutPts: 0, bonusPts: 16,
+        title: "", prize: 0, refund: false, refundValue: 0, ifItEndedNow: "", distanceToCutoff: 0, inTheMoney: true },
+      bonus: [
+        { key: "TOP_SCORER", label: "Top Scorer", myPick: "Mbappe", myPickFlag: null, actual: null, actualFlag: null, hit: null, decidedAt: null, provisional: true, pts: 0 },              // open + picked → +16
+        { key: "BEST_THIRD", label: "Best 3rd", myPick: "Ghana", myPickFlag: null, actual: "Norway", actualFlag: null, hit: false, decidedAt: null, provisional: true, pts: 0 },             // provisional miss, still flippable → +16
+        { key: "HIGHEST_SCORING", label: "Highest-Scoring", myPick: "Germany", myPickFlag: null, actual: "Germany", actualFlag: null, hit: true, decidedAt: null, provisional: true, pts: 16 }, // provisional hit → 0 more (16 already in total)
+        { key: "WORST", label: "Worst Team", myPick: "Qatar", myPickFlag: null, actual: "Curaçao", actualFlag: null, hit: false, decidedAt: "2026-07-19T20:00:00Z", provisional: false, pts: 0 }, // finally locked miss → 0
+      ],
+    });
+    const ceil = buildCeiling(c);
+    expect(ceil.bonus).toBe(32);      // TOP_SCORER open + BEST_THIRD provisional-miss, ×16
+    expect(ceil.attainable).toBe(32);
+    expect(ceil.ceiling).toBe(48);    // 16 current + 32
   });
 });

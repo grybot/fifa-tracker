@@ -65,7 +65,9 @@ const MAX_GROUP_PTS = 3; // best case for an undecided fixture (exact still reac
 
 /** Most points the player can STILL earn, by stage. Group: undecided predictions at
  *  best case. Knockout: tier points for every still-alive (non-busted, not-yet-banked)
- *  pick. Bonus: open (undecided) bonuses they made a pick for. */
+ *  pick. Bonus: every bonus you picked that isn't FINALLY locked — open ones AND ones
+ *  you're only provisionally missing both count, since a provisional answer can still
+ *  flip your way; a banked hit (already in the total) or a final answer adds nothing. */
 export function buildCeiling(card: ParticipantCard): CeilingByStage {
   const group = card.group.rows.filter((r) => r.result === "pending").length * MAX_GROUP_PTS;
 
@@ -76,7 +78,9 @@ export function buildCeiling(card: ParticipantCard): CeilingByStage {
     }
   }
 
-  const bonus = card.bonus.filter((b) => b.hit === null && b.myPick != null).length * BONUS_WORTH;
+  const bonus =
+    card.bonus.filter((b) => b.myPick != null && b.hit !== true && b.provisional !== false).length *
+    BONUS_WORTH;
 
   const attainable = group + knockout + bonus;
   return { group, knockout, bonus, attainable, ceiling: card.header.total + attainable };
