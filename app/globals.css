@@ -21,8 +21,10 @@
   --green-soft: #7dffb4;
   --red: #ff4d4d;
   --red-dim: #5e1414;
-  --ash: #aabeb2;
-  --ash2: #c4d5ca;
+  --ash: #d0dcd6;
+  --ash2: #e3efeb;
+  --ash-none: #c4d5ca;
+  --amber-text: #d4a64a;
   --bone: #e8efe8;
   --me: #34e1ff;
   --me-glow: rgba(52, 225, 255, 0.45);
@@ -248,7 +250,7 @@ button:focus-visible {
   text-transform: uppercase;
 }
 .sub-tag .sep {
-  color: var(--amber-dim);
+  color: var(--amber-text);
 }
 
 /* ===== section heading plate ===== */
@@ -592,7 +594,7 @@ td.total-cell {
   font-size: 12px;
 }
 .prize.none {
-  color: #94a89c;
+  color: var(--ash-none);
   font-size: 12px;
   font-weight: 400;
 }
@@ -964,7 +966,7 @@ table.results tr:last-child td {
   margin: 0 4px;
 }
 .match .vs {
-  color: #94a89c;
+  color: var(--ash-none);
 }
 .sc {
   font-family: var(--mono);
@@ -980,7 +982,7 @@ table.results tr:last-child td {
   color: var(--bone);
 }
 .sc.pend {
-  color: #94a89c;
+  color: var(--ash-none);
 }
 .res-ico {
   text-align: center;
@@ -1002,10 +1004,10 @@ table.results tr:last-child td {
   text-shadow: 0 0 5px var(--amber-glow);
 }
 .res-pts.miss {
-  color: #aabeb2;
+  color: var(--ash-none);
 }
 .res-pts.pend {
-  color: #94a89c;
+  color: var(--ash-none);
 }
 tr.ok td {
   background: rgba(43, 255, 136, 0.045);
@@ -1250,7 +1252,7 @@ td.move-cell {
   color: var(--red);
 }
 .wr-flat {
-  color: var(--amber-dim);
+  color: var(--amber-text);
 }
 .wr-mover td {
   background: rgba(43, 255, 136, 0.04);
@@ -1403,7 +1405,7 @@ td.move-cell {
 .bonus .pickrow .lab {
   font-size: 9px;
   letter-spacing: 0.12em;
-  color: #aabeb2;
+  color: var(--ash-none);
   text-transform: uppercase;
 }
 .bonus .pickrow .val {
@@ -1440,7 +1442,7 @@ td.move-cell {
   text-shadow: 0 0 6px rgba(43, 255, 136, 0.4);
 }
 .bonus.miss .foot .pts {
-  color: #aabeb2;
+  color: var(--ash-none);
 }
 .bonus .worth {
   position: absolute;
@@ -1448,7 +1450,7 @@ td.move-cell {
   right: 12px;
   font-size: 8.5px;
   letter-spacing: 0.12em;
-  color: #94a89c;
+  color: var(--ash-none);
 }
 
 /* =====================================================================
@@ -1479,7 +1481,7 @@ td.move-cell {
   text-shadow: 0 0 6px var(--amber-glow);
 }
 .h2h-sep {
-  color: var(--amber-dim);
+  color: var(--amber-text);
   font-weight: 700;
 }
 .h2h-label {
@@ -1970,7 +1972,7 @@ td.move-cell {
   padding-bottom: 40px;
 }
 .ticker-foot b {
-  color: var(--amber-dim);
+  color: var(--amber-text);
 }
 
 @media (max-width: 560px) {
