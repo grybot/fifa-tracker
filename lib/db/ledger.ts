@@ -51,3 +51,33 @@ export function buildLedger(card: ParticipantCard): LedgerEvent[] {
   if (events.length) events[0].fresh = true;
   return events;
 }
+
+export type CeilingByStage = {
+  group: number;
+  knockout: number;
+  bonus: number;
+  attainable: number;
+  ceiling: number; // current total + attainable
+};
+
+const BONUS_WORTH = 16;
+const MAX_GROUP_PTS = 3; // best case for an undecided fixture (exact still reachable)
+
+/** Most points the player can STILL earn, by stage. Group: undecided predictions at
+ *  best case. Knockout: tier points for every still-alive (non-busted, not-yet-banked)
+ *  pick. Bonus: open (undecided) bonuses they made a pick for. */
+export function buildCeiling(card: ParticipantCard): CeilingByStage {
+  const group = card.group.rows.filter((r) => r.result === "pending").length * MAX_GROUP_PTS;
+
+  let knockout = 0;
+  for (const tier of card.knockout) {
+    for (const p of tier.picks) {
+      if (p.state === "pending") knockout += tier.pointsEach;
+    }
+  }
+
+  const bonus = card.bonus.filter((b) => b.hit === null && b.myPick != null).length * BONUS_WORTH;
+
+  const attainable = group + knockout + bonus;
+  return { group, knockout, bonus, attainable, ceiling: card.header.total + attainable };
+}

@@ -70,3 +70,39 @@ describe("buildLedger", () => {
     expect(ev[1].fresh).toBe(false);
   });
 });
+
+import { buildCeiling } from "./ledger";
+
+describe("buildCeiling", () => {
+  it("sums still-attainable points by stage and adds them to the current total", () => {
+    const c = card({
+      header: { rank: 5, prevRank: 5, total: 30, groupPts: 14, knockoutPts: 0, bonusPts: 16,
+        title: "", prize: 0, refund: false, refundValue: 0, ifItEndedNow: "", distanceToCutoff: 0, inTheMoney: true },
+      group: { rows: [
+        gRow(1, "2026-06-11T18:00:00Z", "exact", 3),     // decided → 0 attainable
+        gRow(2, "2026-07-01T18:00:00Z", "pending", 0),    // undecided → +3 best case
+        gRow(3, "2026-07-02T18:00:00Z", "pending", 0),    // undecided → +3
+      ], played: 1, biggestHit: null, biggestMiss: null },
+      knockout: [
+        { tier: "R32", label: "Round of 32", pointsEach: 4, picks: [
+          { team: "Mexico", flag: null, code: null, state: "banked" }, // counted already → 0
+          { team: "Spain", flag: null, code: null, state: "pending" }, // alive → +4
+          { team: "Iran", flag: null, code: null, state: "busted" },   // dead → 0
+        ] },
+        { tier: "CHAMPION", label: "Champion", pointsEach: 32, picks: [
+          { team: "Spain", flag: null, code: null, state: "pending" }, // alive → +32
+        ] },
+      ],
+      bonus: [
+        { key: "WORST", label: "Worst Team", myPick: "Curaçao", myPickFlag: null, actual: "Curaçao", actualFlag: null, hit: true, decidedAt: "2026-06-20T12:00:00Z", pts: 16 }, // settled → 0
+        { key: "TOP_SCORER", label: "Top Scorer", myPick: "Mbappe", myPickFlag: null, actual: null, actualFlag: null, hit: null, decidedAt: null, pts: 0 }, // open + picked → +16
+      ],
+    });
+    const ceil = buildCeiling(c);
+    expect(ceil.group).toBe(6);       // 2 pending × 3
+    expect(ceil.knockout).toBe(36);   // Spain R32 4 + Spain CHAMPION 32
+    expect(ceil.bonus).toBe(16);      // 1 open picked bonus × 16
+    expect(ceil.attainable).toBe(58);
+    expect(ceil.ceiling).toBe(88);    // 30 current + 58
+  });
+});
