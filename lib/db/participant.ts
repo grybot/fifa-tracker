@@ -14,6 +14,7 @@ export type GroupResult = "exact" | "outcome" | "miss" | "pending";
 
 export type GroupRow = {
   matchNo: number;
+  kickoffUtc: string; // ISO; sort key for the ledger
   home: string;
   away: string;
   homeFlag: string | null;
@@ -62,6 +63,7 @@ export type BonusEntry = {
   actual: string | null;
   actualFlag: string | null;
   hit: boolean | null; // null = not yet decided
+  decidedAt: string | null; // ISO when this bonus settled; ledger sort key
   pts: number;
 };
 
@@ -249,6 +251,7 @@ type BonusActuals = {
   bestThird: string | null;
   highestScoringTeam: string | null;
   worstTeam: string | null;
+  decidedAt: Record<BonusKey, string | null>;
 };
 
 /**
@@ -261,11 +264,18 @@ async function resolveBonusActuals(): Promise<BonusActuals> {
   const rows = await prisma.bonusActual.findMany();
   if (rows.length > 0) {
     const byKey = new Map(rows.map((r) => [r.key, r.notes ?? null]));
+    const decidedByKey = new Map(rows.map((r) => [r.key, r.decidedAt ? r.decidedAt.toISOString() : null]));
     return {
       topScorer: byKey.get("TOP_SCORER") ?? null,
       bestThird: byKey.get("BEST_THIRD") ?? null,
       highestScoringTeam: byKey.get("HIGHEST_SCORING") ?? null,
       worstTeam: byKey.get("WORST") ?? null,
+      decidedAt: {
+        TOP_SCORER: decidedByKey.get("TOP_SCORER") ?? null,
+        BEST_THIRD: decidedByKey.get("BEST_THIRD") ?? null,
+        HIGHEST_SCORING: decidedByKey.get("HIGHEST_SCORING") ?? null,
+        WORST: decidedByKey.get("WORST") ?? null,
+      },
     };
   }
   try {
@@ -276,9 +286,10 @@ async function resolveBonusActuals(): Promise<BonusActuals> {
       bestThird: snap.bestThird ?? null,
       highestScoringTeam: snap.highestScoringTeam ?? null,
       worstTeam: snap.worstTeam ?? null,
+      decidedAt: { TOP_SCORER: null, BEST_THIRD: null, HIGHEST_SCORING: null, WORST: null },
     };
   } catch {
-    return { topScorer: null, bestThird: null, highestScoringTeam: null, worstTeam: null };
+    return { topScorer: null, bestThird: null, highestScoringTeam: null, worstTeam: null, decidedAt: { TOP_SCORER: null, BEST_THIRD: null, HIGHEST_SCORING: null, WORST: null } };
   }
 }
 
@@ -363,6 +374,7 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
       const { result, pts } = classifyGroup({ home: g.predHome, away: g.predAway }, actual);
       return {
         matchNo: g.match.matchNo!,
+        kickoffUtc: g.match.kickoffUtc.toISOString(),
         home: home?.name ?? "TBD",
         away: away?.name ?? "TBD",
         homeFlag: flagForCode(home?.code),
@@ -474,6 +486,7 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
       actual: d.actual,
       actualFlag: isTeam ? flagForTeamName(d.actual) : null,
       hit,
+      decidedAt: bonusActual.decidedAt[d.key],
       pts: hit ? BONUS_POINTS : 0,
     };
   });
