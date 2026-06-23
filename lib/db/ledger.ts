@@ -52,9 +52,12 @@ export function buildLedger(card: ParticipantCard): LedgerEvent[] {
   return events;
 }
 
+export type KnockoutPhase = { label: string; pts: number };
+
 export type CeilingByStage = {
   group: number;
   knockout: number;
+  knockoutByPhase: KnockoutPhase[]; // per-round split: R32, R16, R8, R4, Final
   bonus: number;
   attainable: number;
   ceiling: number; // current total + attainable
@@ -71,17 +74,27 @@ const MAX_GROUP_PTS = 3; // best case for an undecided fixture (exact still reac
 export function buildCeiling(card: ParticipantCard): CeilingByStage {
   const group = card.group.rows.filter((r) => r.result === "pending").length * MAX_GROUP_PTS;
 
+  // Knockout, split into the five rounds people think in: QF→R8, SF→R4, and the
+  // finalist + champion tiers fold together into "Final". Each still-alive (pending)
+  // pick can still bank its tier's points.
+  const PHASE_OF: Record<string, string> = { R32: "R32", R16: "R16", QF: "R8", SF: "R4", FINALIST: "Final", CHAMPION: "Final" };
+  const PHASE_ORDER = ["R32", "R16", "R8", "R4", "Final"];
+  const phasePts: Record<string, number> = { R32: 0, R16: 0, R8: 0, R4: 0, Final: 0 };
   let knockout = 0;
   for (const tier of card.knockout) {
+    const phase = PHASE_OF[tier.tier] ?? tier.tier;
     for (const p of tier.picks) {
-      if (p.state === "pending") knockout += tier.pointsEach;
+      if (p.state !== "pending") continue;
+      knockout += tier.pointsEach;
+      phasePts[phase] = (phasePts[phase] ?? 0) + tier.pointsEach;
     }
   }
+  const knockoutByPhase = PHASE_ORDER.map((label) => ({ label, pts: phasePts[label] }));
 
   const bonus =
     card.bonus.filter((b) => b.myPick != null && b.hit !== true && b.provisional !== false).length *
     BONUS_WORTH;
 
   const attainable = group + knockout + bonus;
-  return { group, knockout, bonus, attainable, ceiling: card.header.total + attainable };
+  return { group, knockout, knockoutByPhase, bonus, attainable, ceiling: card.header.total + attainable };
 }

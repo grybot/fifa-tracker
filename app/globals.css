@@ -1127,6 +1127,12 @@ tr.part td {
 .ceiling-stages { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(40,64,48,.6); }
 .ceiling-stage { font-family: var(--mono); font-size: 12px; color: var(--bone); font-variant-numeric: tabular-nums; }
 .ceiling-stage i { font-style: normal; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ash2); margin-right: 5px; }
+.ceiling-ko { margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(40,64,48,.6); }
+.ceiling-ko-lab { display: block; font-family: var(--display); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ash2); }
+.ceiling-ko-lab b { font-family: var(--mono); color: var(--amber); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.ceiling-ko-phases { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 7px; }
+.ceiling-phase { font-family: var(--mono); font-size: 12px; color: var(--bone); font-variant-numeric: tabular-nums; }
+.ceiling-phase i { font-style: normal; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ash2); margin-right: 4px; }
 
 .ledger { display: flex; flex-direction: column; border: 1px solid #233a2b; border-radius: 4px; overflow: hidden; }
 .led-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid #233a2b; background: var(--panel); }

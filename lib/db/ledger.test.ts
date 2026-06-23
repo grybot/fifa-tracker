@@ -101,6 +101,13 @@ describe("buildCeiling", () => {
     const ceil = buildCeiling(c);
     expect(ceil.group).toBe(6);       // 2 pending × 3
     expect(ceil.knockout).toBe(36);   // Spain R32 4 + Spain CHAMPION 32
+    expect(ceil.knockoutByPhase).toEqual([
+      { label: "R32", pts: 4 },   // Spain R32
+      { label: "R16", pts: 0 },
+      { label: "R8", pts: 0 },
+      { label: "R4", pts: 0 },
+      { label: "Final", pts: 32 }, // Spain CHAMPION folds into Final
+    ]);
     expect(ceil.bonus).toBe(16);      // 1 open picked bonus × 16
     expect(ceil.attainable).toBe(58);
     expect(ceil.ceiling).toBe(88);    // 30 current + 58
