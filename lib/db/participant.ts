@@ -7,6 +7,7 @@ import { BONUS_POINTS } from "@/lib/scoring/bonus";
 import { prizesByRank, ENTRY_FEE } from "@/lib/prizes";
 import { rankTitle, ifItEndedNow } from "@/lib/quirk";
 import { flagForCode } from "@/lib/flags";
+import { eliminatedTeams } from "@/lib/scoring/elimination";
 import type { Tier } from "@/lib/seed/schema";
 import { TIERS } from "@/lib/seed/schema";
 
@@ -336,7 +337,7 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
   });
   if (!participant || !participant.score) return null;
 
-  const [teams, qualifiers, allScores, roster, bonusActual, standings] = await Promise.all([
+  const [teams, qualifiers, allScores, roster, bonusActual, standings, matches] = await Promise.all([
     prisma.team.findMany(),
     prisma.stageQualifier.findMany(),
     prisma.participantScore.findMany({ select: { rank: true, total: true } }),
@@ -346,7 +347,10 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
       orderBy: { displayName: "asc" },
     }),
     resolveBonusActuals(),
-    prisma.groupStanding.findMany({ select: { teamId: true, group: true, played: true, groupRank: true } }),
+    prisma.groupStanding.findMany({ select: { teamId: true, group: true, points: true } }),
+    prisma.match.findMany({
+      select: { stage: true, status: true, homeTeamId: true, awayTeamId: true, winnerTeamId: true, advancedTeamId: true },
+    }),
   ]);
 
   const team = new Map(teams.map((t) => [t.id, t]));
@@ -424,36 +428,11 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
     qualByTier.get(q.tier)!.add(q.teamId);
   }
 
-  // A group is "complete" once every team in it has played all its group games
-  // (size − 1). Only then can a non-qualifier from that group be ruled out.
-  const standingByTeam = new Map(standings.map((s) => [s.teamId, s]));
-  // Expected teams per group from the roster, so a partially-synced group (fewer
-  // standing rows than teams) can't be mistaken for complete.
-  const expectedByGroup = new Map<string, number>();
-  for (const t of teams) if (t.group) expectedByGroup.set(t.group, (expectedByGroup.get(t.group) ?? 0) + 1);
-  const playedByGroup = new Map<string, number[]>();
-  for (const s of standings) {
-    if (!s.group) continue;
-    if (!playedByGroup.has(s.group)) playedByGroup.set(s.group, []);
-    playedByGroup.get(s.group)!.push(s.played);
-  }
-  const completeGroups = new Set<string>();
-  for (const [g, played] of playedByGroup) {
-    const size = expectedByGroup.get(g) ?? played.length;
-    if (played.length >= size && size > 0 && played.every((p) => p >= size - 1)) completeGroups.add(g);
-  }
-  // A team is eliminated from the R32 when its group has finished and either it
-  // came below 3rd (4th can never be a best-third) or all 32 R32 berths are filled
-  // (so the best-third race that a 3rd-placer was waiting on is settled). Teams that
-  // already reached the R32 are never group-stage eliminated.
-  const r32 = qualByTier.get("R32");
-  const r32Count = r32?.size ?? 0;
-  const isEliminated = (teamId: number): boolean => {
-    if (r32?.has(teamId)) return false;
-    const s = standingByTeam.get(teamId);
-    if (!s || !completeGroups.has(s.group)) return false;
-    return s.groupRank > 3 || r32Count >= 32;
-  };
+  // Definitively-eliminated teams (knockout-round losers + group-stage certain-outs)
+  // from the pure engine. knockoutPickState checks the per-tier qualifier set BEFORE
+  // this, so a team stays banked at the tiers it reached and only deeper picks bust.
+  const eliminated = eliminatedTeams(standings, matches, qualByTier.get("R32") ?? new Set<number>());
+  const isEliminated = (teamId: number): boolean => eliminated.has(teamId);
 
   const picksByTier = new Map<string, number[]>();
   for (const k of participant.knockoutPreds) {
