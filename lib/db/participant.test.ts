@@ -1,5 +1,25 @@
 import { describe, it, expect } from "vitest";
-import { knockoutPickState } from "./participant";
+import { knockoutPickState, bonusHit } from "./participant";
+
+describe("bonusHit", () => {
+  it("is null when the bonus is undecided (no actual)", () => {
+    expect(bonusHit("TOP_SCORER", "MBAPPE KYLIAN", null)).toBeNull();
+  });
+  it("is false when the player made no pick", () => {
+    expect(bonusHit("WORST", null, "Iraq")).toBe(false);
+  });
+  it("matches a top-scorer pick regardless of name order/case (actual is stored normalized)", () => {
+    // resolveBonusActuals stores the normalized (sorted, lowercased) name for TOP_SCORER.
+    expect(bonusHit("TOP_SCORER", "MBAPPE KYLIAN", "kylian mbappe")).toBe(true);
+  });
+  it("misses a top-scorer pick for a different player", () => {
+    expect(bonusHit("TOP_SCORER", "Harry Kane", "kylian mbappe")).toBe(false);
+  });
+  it("matches a team bonus by exact canonical name, misses otherwise", () => {
+    expect(bonusHit("WORST", "Iraq", "Iraq")).toBe(true);
+    expect(bonusHit("WORST", "Iraq", "Qatar")).toBe(false);
+  });
+});
 
 const Q = (entries: [string, number[]][]) =>
   new Map(entries.map(([tier, ids]) => [tier, new Set(ids)]));

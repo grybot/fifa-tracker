@@ -7,6 +7,7 @@ import { BONUS_POINTS } from "@/lib/scoring/bonus";
 import { prizesByRank, ENTRY_FEE } from "@/lib/prizes";
 import { rankTitle, ifItEndedNow } from "@/lib/quirk";
 import { flagForCode } from "@/lib/flags";
+import { normalizePlayer } from "@/lib/providers/names";
 import { eliminatedTeams } from "@/lib/scoring/elimination";
 import type { Tier } from "@/lib/seed/schema";
 import { TIERS } from "@/lib/seed/schema";
@@ -68,6 +69,15 @@ export type BonusEntry = {
   provisional: boolean; // false only once the answer is FINAL; provisional/open answers stay attainable
   pts: number;
 };
+
+/** Whether a bonus pick matches the settled actual, or null if undecided. TOP_SCORER is a
+ *  player name compared NORMALIZED (order/accents/case-insensitive) — matching how the
+ *  scoring engine credits it; team bonuses compare by exact canonical name. */
+export function bonusHit(key: BonusKey, pick: string | null, actual: string | null): boolean | null {
+  if (actual == null) return null;
+  if (pick == null) return false;
+  return key === "TOP_SCORER" ? normalizePlayer(pick) === actual : pick === actual;
+}
 
 export type CardHeader = {
   rank: number;
@@ -472,8 +482,7 @@ export async function getParticipantCard(slug: string): Promise<ParticipantCard 
   ];
 
   const bonus: BonusEntry[] = bonusDefs.map((d) => {
-    const decided = d.actual != null;
-    const hit = decided ? d.myPick != null && d.myPick === d.actual : null;
+    const hit = bonusHit(d.key, d.myPick, d.actual);
     const isTeam = d.key !== "TOP_SCORER";
     return {
       key: d.key,
