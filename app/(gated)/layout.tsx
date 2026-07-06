@@ -1,32 +1,30 @@
 import type { ReactNode } from "react";
 import { getLeaderboard } from "@/lib/db/leaderboard";
 import { getLiveMatchCount } from "@/lib/providers/live";
+import { buildBlurbs, getMastheadFacts } from "@/lib/db/masthead";
 import { Marquee } from "./_components/Marquee";
+import { Countdown } from "./_components/Countdown";
 
 export const dynamic = "force-dynamic";
-
-/** Build the ticker blurbs from live standings — leader, the tie at the cutoff,
- *  live/idle state, and the danger-zone reminder. Plain strings (escaped) except
- *  the layout's own <b> flashes, which Marquee injects. */
-function buildBlurbs(leaderName: string | null, leaderTotal: number | null, liveCount: number): string[] {
-  const blurbs: string[] = [];
-  if (leaderName && leaderTotal != null) {
-    blurbs.push(`★ LEADER ${leaderName.toUpperCase()} ON ${leaderTotal} PTS`);
-  }
-  blurbs.push(liveCount > 0 ? `${liveCount} MATCH${liveCount === 1 ? "" : "ES"} LIVE NOW` : "GROUP STAGE IN PROGRESS");
-  blurbs.push("KNOCKOUT ROUND OPENS SOON");
-  blurbs.push("DANGER ZONE = 10TH PLACE CUTOFF");
-  blurbs.push("PREDICT · SCORE · PROFIT");
-  return blurbs;
-}
 
 export default async function GatedLayout({ children }: { children: ReactNode }) {
   // The "Live" pill reads the ESPN feed directly so a kickoff shows within ~15s,
   // not whenever the next cron sync persists Match.status. Scores still come from
   // getLeaderboard (persisted). Both run in parallel.
-  const [{ rows, meta }, liveCount] = await Promise.all([getLeaderboard(), getLiveMatchCount()]);
+  const [{ rows, meta }, liveCount, facts] = await Promise.all([
+    getLeaderboard(),
+    getLiveMatchCount(),
+    getMastheadFacts(),
+  ]);
   const leader = rows[0] ?? null;
-  const blurbs = buildBlurbs(leader?.name ?? null, leader?.total ?? null, liveCount);
+  const blurbs = buildBlurbs({
+    leaderName: leader?.name ?? null,
+    leaderTotal: leader?.total ?? null,
+    liveCount,
+    stage: facts.stage,
+    next: facts.next,
+    rows,
+  });
   const live = liveCount > 0;
 
   return (
@@ -41,7 +39,7 @@ export default async function GatedLayout({ children }: { children: ReactNode })
                 Live · {liveCount} match{liveCount === 1 ? "" : "es"}
               </span>
             ) : (
-              <span className="pill idle">Group Stage</span>
+              <span className="pill idle">{facts.stage}</span>
             )}
             <span className="pill">Season 2026</span>
             <span className="pill">{meta.totalParticipants} Entrants</span>
@@ -51,7 +49,8 @@ export default async function GatedLayout({ children }: { children: ReactNode })
           </h1>
           <div className="sub-tag">
             Predict &middot; Score &middot; Profit <span className="sep">&#47;&#47;</span> Big Board FC
-            Sweepstake <span className="sep">&#47;&#47;</span> updated {meta.dataAgeLabel}
+            Sweepstake <span className="sep">&#47;&#47;</span>{" "}
+            {!live && facts.next ? <Countdown kickoffUtc={facts.next.kickoffUtc} /> : <>updated {meta.dataAgeLabel}</>}
           </div>
         </header>
 

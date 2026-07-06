@@ -1166,6 +1166,7 @@ tr.part td {
 .admin-x:hover { background: var(--red-dim); color: var(--bone); }
 .admin-field { font-family: var(--mono); font-size: 12px; padding: 6px 9px; border-radius: 3px; border: 1px solid #2c4636; background: var(--panel); color: var(--bone); }
 .admin-field:focus { outline: none; border-color: var(--amber-dim); }
+.kickoff-count { color: var(--amber-text); font-variant-numeric: tabular-nums; }
 
 /* ===== war room (live provisional board) ===== */
 .wr-plate {
