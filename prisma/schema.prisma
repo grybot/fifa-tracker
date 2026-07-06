@@ -173,6 +173,12 @@ model ManualOverride {
   @@unique([kind, key, value])
 }
 
+model BroadcastMessage {
+  id        Int      @id @default(autoincrement())
+  body      String
+  createdAt DateTime @default(now())
+}
+
 model ParticipantScore {
   participantId        Int         @id
   participant          Participant @relation(fields: [participantId], references: [id])
