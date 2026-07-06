@@ -136,6 +136,7 @@ async function computeBoard(): Promise<WarRoomBoard> {
       participants: loaded.participants,
       fifa: loaded.fifa,
       provisional: true,
+      manualOverrides: loaded.manualOverrides,
     });
     provScored = new Map(plan.scored.map((s) => [s.slug, { rank: s.rank, total: s.total }]));
     liveFixtures = plan.actuals

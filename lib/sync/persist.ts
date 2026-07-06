@@ -13,6 +13,7 @@ export type LoadedState = {
   participantIdBySlug: Map<string, number>;
   /** canonical team name -> id, for upserting standings / bonus actuals. */
   teamIdByName: Map<string, number>;
+  manualOverrides: { kind: string; key: string; value: string }[];
 };
 
 const mapStatus = (s: string): "SCHEDULED" | "LIVE" | "FINISHED" =>
@@ -21,13 +22,14 @@ const mapStatus = (s: string): "SCHEDULED" | "LIVE" | "FINISHED" =>
 /** Load predictions + reference data needed to recompute and persist. Mirrors
  *  scripts/score-snapshot.ts but returns the data instead of scoring inline. */
 export async function loadState(prisma: PrismaClient): Promise<LoadedState> {
-  const [participants, matches, gp, kp, bp, teams] = await Promise.all([
+  const [participants, matches, gp, kp, bp, teams, overrides] = await Promise.all([
     prisma.participant.findMany(),
     prisma.match.findMany(),
     prisma.groupPrediction.findMany(),
     prisma.knockoutPrediction.findMany(),
     prisma.bonusPrediction.findMany(),
     prisma.team.findMany(),
+    prisma.manualOverride.findMany(),
   ]);
 
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
@@ -94,6 +96,7 @@ export async function loadState(prisma: PrismaClient): Promise<LoadedState> {
     fifa,
     participantIdBySlug: new Map(participants.map((p) => [p.slug, p.id])),
     teamIdByName,
+    manualOverrides: overrides.map((o) => ({ kind: o.kind, key: o.key, value: o.value })),
   };
 }
 

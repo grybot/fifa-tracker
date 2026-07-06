@@ -129,6 +129,7 @@ export async function syncOnce(
     ourMatches: loaded.ourMatches,
     participants: loaded.participants,
     fifa: loaded.fifa,
+    manualOverrides: loaded.manualOverrides,
   });
   const prev = await prevRankBySlug();
 

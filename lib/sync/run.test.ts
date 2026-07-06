@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { buildSyncPlan, deriveQualifiers, roundToTier } from "./run";
+import { buildSyncPlan, deriveQualifiers, roundToTier, deriveBonusActual } from "./run";
 import { roundToStage, deriveKnockoutMatches, hasActiveWindow } from "./run";
-import type { ProviderFixture, ProviderStanding } from "@/lib/providers/types";
+import type { ProviderFixture, ProviderStanding, ProviderScorer } from "@/lib/providers/types";
 import type { ParticipantInput } from "@/lib/scoring/engine";
 
 const stand = (team: string, group: string, played: number, rank: number): ProviderStanding => ({
@@ -220,5 +220,20 @@ describe("hasActiveWindow", () => {
     expect(hasActiveWindow([fx({ status: "FINISHED" })], now, 30)).toBe(false);
     expect(hasActiveWindow([fx({ status: "SCHEDULED", dateUtc: "2026-06-30T18:00:00Z" })], now, 30)).toBe(false);
     expect(hasActiveWindow([], now, 30)).toBe(false);
+  });
+});
+
+describe("deriveBonusActual with manual overrides", () => {
+  const standings: ProviderStanding[] = [];
+  const scorers: ProviderScorer[] = [{ name: "Auto Scorer", goals: 5 }];
+  const fifa = new Map<string, number>();
+  it("a manual bonus value wins over the auto-derived answer", () => {
+    const out = deriveBonusActual(standings, scorers, fifa, { TOP_SCORER: "Harry Kane", WORST: "Iraq" });
+    expect(out.topScorer).toBe("harry kane"); // normalized
+    expect(out.worstTeam).toBe("Iraq");
+  });
+  it("keys without an override keep the auto answer", () => {
+    const out = deriveBonusActual(standings, scorers, fifa, {});
+    expect(out.topScorer).toBe("auto scorer");
   });
 });

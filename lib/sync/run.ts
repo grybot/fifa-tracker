@@ -7,7 +7,8 @@ import type { Qualifiers } from "@/lib/scoring/knockout";
 import { scoreAll, type ParticipantInput, type WorldState, type Scored } from "@/lib/scoring/engine";
 import { normalizePlayer } from "@/lib/providers/names";
 import { TIERS, type Tier } from "@/lib/seed/schema";
-import { QUALIFIER_OVERRIDE } from "./qualifiers.override";
+import type { BonusKey } from "@/lib/db/participant";
+import { splitOverrides } from "./overrides";
 
 export type OurMatch = { matchNo: number; home: string; away: string };
 export type ReconciledActual = {
@@ -62,14 +63,20 @@ export function deriveBonusActual(
   standings: ProviderStanding[],
   scorers: ProviderScorer[],
   fifa: Map<string, number>,
+  bonusOverride: Partial<Record<BonusKey, string>> = {},
 ): BonusActual {
   const rows = toStandingRows(standings);
   const top = scorers.length ? [...scorers].sort((a, b) => b.goals - a.goals)[0] : null;
   return {
-    highestScoringTeam: highestScoringTeam(rows, fifa),
-    worstTeam: worstTeam(rows, fifa),
-    bestThird: bestThird(rows, fifa),
-    topScorer: top ? normalizePlayer(top.name) : null,
+    highestScoringTeam: bonusOverride.HIGHEST_SCORING ?? highestScoringTeam(rows, fifa),
+    worstTeam: bonusOverride.WORST ?? worstTeam(rows, fifa),
+    bestThird: bonusOverride.BEST_THIRD ?? bestThird(rows, fifa),
+    topScorer:
+      bonusOverride.TOP_SCORER != null
+        ? normalizePlayer(bonusOverride.TOP_SCORER)
+        : top
+          ? normalizePlayer(top.name)
+          : null,
   };
 }
 
@@ -158,7 +165,7 @@ export function hasActiveWindow(fixtures: ProviderFixture[], now: Date, lookahea
 export function deriveQualifiers(
   fixtures: ProviderFixture[],
   standings: ProviderStanding[],
-  override: Partial<Record<Tier, string[]>> = QUALIFIER_OVERRIDE,
+  override: Partial<Record<Tier, string[]>> = {},
   provisional = false,
 ): Qualifiers {
   const out: Qualifiers = {};
@@ -250,11 +257,13 @@ export function buildSyncPlan(input: {
    *  only FINISHED results count. `plan.actuals` keeps the real statuses regardless,
    *  so persistence is unaffected. */
   provisional?: boolean;
+  manualOverrides?: { kind: string; key: string; value: string }[];
 }): SyncPlan {
   const { fixtures, standings, scorers, ourMatches, participants, fifa, provisional } = input;
+  const ov = splitOverrides(input.manualOverrides ?? []);
   const actuals = reconcileActuals(fixtures, ourMatches);
-  const bonusActual = deriveBonusActual(standings, scorers, fifa);
-  const qualifiers = deriveQualifiers(fixtures, standings, undefined, provisional);
+  const bonusActual = deriveBonusActual(standings, scorers, fifa, ov.bonus);
+  const qualifiers = deriveQualifiers(fixtures, standings, ov.qualifiers, provisional);
   const knockoutMatches = deriveKnockoutMatches(fixtures);
 
   const world: WorldState = {
