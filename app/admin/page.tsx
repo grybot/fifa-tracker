@@ -36,14 +36,14 @@ export default async function AdminPage() {
             style={{ display: "inline-flex", gap: 6, marginLeft: 8 }}
           >
             {k === "TOP_SCORER" ? (
-              <input name="value" placeholder="Player name" required />
+              <input name="value" placeholder="Player name" required className="admin-field" />
             ) : (
-              <select name="value" required defaultValue="">
+              <select name="value" required defaultValue="" className="admin-field">
                 <option value="" disabled>Pick team…</option>
                 {teamNames.map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             )}
-            <button type="submit">Set</button>
+            <button type="submit" className="admin-btn">Set</button>
           </form>
           {bonus[k] != null && (
             <form
@@ -53,7 +53,7 @@ export default async function AdminPage() {
               }}
               style={{ display: "inline" }}
             >
-              <button type="submit">Revert to auto</button>
+              <button type="submit" className="admin-btn ghost">Revert to auto</button>
             </form>
           )}
         </div>
@@ -76,7 +76,7 @@ export default async function AdminPage() {
                   }}
                   style={{ display: "inline" }}
                 >
-                  <button type="submit" aria-label={`remove ${t}`}>✕</button>
+                  <button type="submit" className="admin-x" aria-label={`remove ${t}`}>✕</button>
                 </form>
               </span>
             ))
@@ -88,11 +88,11 @@ export default async function AdminPage() {
             }}
             style={{ display: "inline-flex", gap: 6, marginLeft: 8 }}
           >
-            <select name="value" required defaultValue="">
+            <select name="value" required defaultValue="" className="admin-field">
               <option value="" disabled>Add team…</option>
               {teamNames.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
-            <button type="submit">Add</button>
+            <button type="submit" className="admin-btn">Add</button>
           </form>
         </div>
       ))}

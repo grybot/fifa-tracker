@@ -1157,6 +1157,16 @@ tr.part td {
 .led-more[open] .more-show { display: none; }
 .led-more[open] .more-hide { display: inline; }
 
+/* ===== admin dashboard controls ===== */
+.admin-btn { font-family: var(--display); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 7px 14px; border-radius: 3px; border: 1px solid var(--amber-dim); background: var(--amber); color: var(--arena); cursor: pointer; box-shadow: 0 0 8px var(--amber-glow); }
+.admin-btn:hover { background: var(--amber-text); }
+.admin-btn.ghost { background: transparent; color: var(--ash2); border-color: #2c4636; box-shadow: none; }
+.admin-btn.ghost:hover { color: var(--bone); border-color: var(--ash); }
+.admin-x { font-family: var(--mono); font-size: 12px; line-height: 1; padding: 3px 8px; margin-left: 5px; border-radius: 3px; border: 1px solid var(--red-dim); background: transparent; color: var(--red); cursor: pointer; }
+.admin-x:hover { background: var(--red-dim); color: var(--bone); }
+.admin-field { font-family: var(--mono); font-size: 12px; padding: 6px 9px; border-radius: 3px; border: 1px solid #2c4636; background: var(--panel); color: var(--bone); }
+.admin-field:focus { outline: none; border-color: var(--amber-dim); }
+
 /* ===== war room (live provisional board) ===== */
 .wr-plate {
   position: relative;
