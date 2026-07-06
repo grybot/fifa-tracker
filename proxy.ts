@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { GATE_COOKIE, isGateCookieValid } from "@/lib/gate";
+import { ADMIN_COOKIE, isAdminCookieValid } from "@/lib/admin-auth";
 
 // Next 16: the `middleware` convention is renamed to `proxy` and defaults to the
 // Node.js runtime, so node:crypto (via lib/gate) works here.
@@ -23,6 +24,22 @@ export function proxy(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
 
   if (isPublic(pathname)) return noindex(NextResponse.next());
+
+  // Admin is its own auth domain (separate ADMIN_SECRET), independent of the participant gate.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    if (pathname === "/admin/login" || pathname.startsWith("/admin/login/")) {
+      return noindex(NextResponse.next()); // the login form + its submit are reachable without the cookie
+    }
+    const adminSecret = process.env.ADMIN_SECRET;
+    const adminCookie = request.cookies.get(ADMIN_COOKIE)?.value;
+    if (!adminSecret || !isAdminCookieValid(adminCookie, adminSecret)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin/login";
+      url.search = "";
+      return noindex(NextResponse.redirect(url));
+    }
+    return noindex(NextResponse.next());
+  }
 
   const secret = process.env.SHARED_GATE_SECRET;
   const cookie = request.cookies.get(GATE_COOKIE)?.value;
