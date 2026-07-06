@@ -163,6 +163,16 @@ model BonusActual {
   notes       String?
 }
 
+model ManualOverride {
+  id        Int      @id @default(autoincrement())
+  kind      String   // "BONUS" | "QUALIFIER"
+  key       String   // BONUS: bonus key (TOP_SCORER…); QUALIFIER: tier (R32…CHAMPION)
+  value     String   // canonical team name, or player name for TOP_SCORER
+  createdAt DateTime @default(now())
+
+  @@unique([kind, key, value])
+}
+
 model ParticipantScore {
   participantId        Int         @id
   participant          Participant @relation(fields: [participantId], references: [id])
