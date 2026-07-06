@@ -1,3 +1,4 @@
+import type { MatchStage } from "@prisma/client";
 import type { ProviderFixture, ProviderStanding, ProviderScorer } from "@/lib/providers/types";
 import type { StandingRow } from "@/lib/scoring/standings";
 import { highestScoringTeam, worstTeam, bestThird } from "@/lib/scoring/derive";
@@ -85,6 +86,55 @@ export function roundToTier(round: string): Tier | null {
   if (/semi|\bsf\b/.test(r)) return "SF";
   if (/final/.test(r)) return "FINALIST"; // reaching the final == finalist
   return null;
+}
+
+/** Map a provider fixture `round` label to the DB Match stage. Distinct from
+ *  `roundToTier` (prediction tiers): here the final is FINAL and the 3rd-place
+ *  playoff is THIRD. Group/unrecognized → null. */
+export function roundToStage(round: string): MatchStage | null {
+  const r = round.toLowerCase();
+  if (/round.?of.?32|last.?32|\br32\b/.test(r)) return "R32";
+  if (/round.?of.?16|last.?16|\br16\b/.test(r)) return "R16";
+  if (/quarter|\bqf\b/.test(r)) return "QF";
+  if (/semi|\bsf\b/.test(r)) return "SF";
+  if (/third|3rd/.test(r)) return "THIRD";
+  if (/final/.test(r)) return "FINAL";
+  return null;
+}
+
+export type KnockoutMatchInput = {
+  externalId: string;
+  stage: MatchStage;
+  kickoffUtc: string; // ISO
+  home: string; away: string; // canonical names
+  homeGoals: number | null; awayGoals: number | null;
+  status: ProviderFixture["status"];
+  advanced: string | null; // canonical team that progresses, if known
+};
+
+/** Every knockout provider fixture as a persistable input (group fixtures dropped). */
+export function deriveKnockoutMatches(fixtures: ProviderFixture[]): KnockoutMatchInput[] {
+  const out: KnockoutMatchInput[] = [];
+  for (const f of fixtures) {
+    const stage = roundToStage(f.round);
+    if (!stage) continue;
+    out.push({
+      externalId: f.externalId, stage, kickoffUtc: f.dateUtc,
+      home: f.home, away: f.away, homeGoals: f.homeGoals, awayGoals: f.awayGoals,
+      status: f.status, advanced: f.advanced ?? null,
+    });
+  }
+  return out;
+}
+
+/** Whether the provider schedule has anything worth syncing now: a LIVE fixture, or a
+ *  not-yet-finished fixture kicking off within `lookaheadMin`. Reads the real schedule
+ *  (incl. the bracket) so the idle-skip can't go blind once group matches are all done. */
+export function hasActiveWindow(fixtures: ProviderFixture[], now: Date, lookaheadMin: number): boolean {
+  const horizon = now.getTime() + lookaheadMin * 60_000;
+  return fixtures.some(
+    (f) => f.status === "LIVE" || (f.status !== "FINISHED" && Date.parse(f.dateUtc) <= horizon),
+  );
 }
 
 /** Hybrid knockout qualifiers per tier.
@@ -182,6 +232,7 @@ export type SyncPlan = {
   scorers: ProviderScorer[];
   bonusActual: BonusActual;
   qualifiers: Qualifiers;
+  knockoutMatches: KnockoutMatchInput[];
   scored: Scored[];
 };
 
@@ -204,6 +255,7 @@ export function buildSyncPlan(input: {
   const actuals = reconcileActuals(fixtures, ourMatches);
   const bonusActual = deriveBonusActual(standings, scorers, fifa);
   const qualifiers = deriveQualifiers(fixtures, standings, undefined, provisional);
+  const knockoutMatches = deriveKnockoutMatches(fixtures);
 
   const world: WorldState = {
     matches: actuals.map((a) => ({
@@ -217,5 +269,5 @@ export function buildSyncPlan(input: {
   };
   const scored = scoreAll(normalizePicks(participants), world);
 
-  return { actuals, standings, scorers, bonusActual, qualifiers, scored };
+  return { actuals, standings, scorers, bonusActual, qualifiers, knockoutMatches, scored };
 }

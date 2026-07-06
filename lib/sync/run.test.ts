@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildSyncPlan, deriveQualifiers, roundToTier } from "./run";
+import { roundToStage, deriveKnockoutMatches, hasActiveWindow } from "./run";
 import type { ProviderFixture, ProviderStanding } from "@/lib/providers/types";
 import type { ParticipantInput } from "@/lib/scoring/engine";
 
@@ -175,5 +176,49 @@ describe("deriveQualifiers", () => {
     expect(q.FINALIST?.has("Croatia")).toBe(true);
     expect(q.CHAMPION?.has("Mexico")).toBe(true);
     expect(q.CHAMPION?.has("Croatia")).toBeFalsy();
+  });
+});
+
+const fx = (over: Partial<ProviderFixture>): ProviderFixture => ({
+  externalId: "e1", dateUtc: "2026-06-30T18:00:00Z", status: "FINISHED",
+  home: "Mexico", away: "Spain", homeGoals: 1, awayGoals: 0, round: "round-of-32", advanced: "Mexico", ...over,
+});
+
+describe("roundToStage", () => {
+  it("maps knockout round labels to Match stages, group/unknown to null", () => {
+    expect(roundToStage("round-of-32")).toBe("R32");
+    expect(roundToStage("Round of 16")).toBe("R16");
+    expect(roundToStage("quarterfinal")).toBe("QF");
+    expect(roundToStage("Semifinals")).toBe("SF");
+    expect(roundToStage("third-place")).toBe("THIRD");
+    expect(roundToStage("Final")).toBe("FINAL");
+    expect(roundToStage("group-stage")).toBeNull();
+    expect(roundToStage("")).toBeNull();
+  });
+});
+
+describe("deriveKnockoutMatches", () => {
+  it("emits one input per knockout fixture, skipping group fixtures", () => {
+    const out = deriveKnockoutMatches([
+      fx({ externalId: "k1", round: "round-of-32", home: "Mexico", away: "Spain", advanced: "Mexico" }),
+      fx({ externalId: "g1", round: "group-stage", home: "Brazil", away: "Serbia", advanced: null }),
+      fx({ externalId: "k2", round: "round-of-16", home: "France", away: "Ghana", status: "SCHEDULED", homeGoals: null, awayGoals: null, advanced: null }),
+    ]);
+    expect(out.map((m) => m.externalId)).toEqual(["k1", "k2"]);
+    expect(out[0]).toMatchObject({ stage: "R32", home: "Mexico", away: "Spain", advanced: "Mexico", status: "FINISHED" });
+    expect(out[1]).toMatchObject({ stage: "R16", status: "SCHEDULED", advanced: null });
+  });
+});
+
+describe("hasActiveWindow", () => {
+  const now = new Date("2026-06-30T12:00:00Z");
+  it("is active when a fixture is LIVE or kicks off within the lookahead", () => {
+    expect(hasActiveWindow([fx({ status: "LIVE" })], now, 30)).toBe(true);
+    expect(hasActiveWindow([fx({ status: "SCHEDULED", dateUtc: "2026-06-30T12:20:00Z" })], now, 30)).toBe(true);
+  });
+  it("is idle when everything is finished or kicks off beyond the lookahead", () => {
+    expect(hasActiveWindow([fx({ status: "FINISHED" })], now, 30)).toBe(false);
+    expect(hasActiveWindow([fx({ status: "SCHEDULED", dateUtc: "2026-06-30T18:00:00Z" })], now, 30)).toBe(false);
+    expect(hasActiveWindow([], now, 30)).toBe(false);
   });
 });

@@ -9,6 +9,10 @@ export type ProviderFixture = {
   homeGoals: number | null;
   awayGoals: number | null;
   round: string; // e.g. "group-stage", "Round of 32"
+  /** Canonical team that PROGRESSES from a finished knockout tie (penalty winner or
+   *  regulation winner); null for group / undecided / unknown. Optional so existing
+   *  fixture constructors (mocks) need no change. */
+  advanced?: string | null;
 };
 
 export type ProviderStanding = {
