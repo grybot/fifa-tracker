@@ -121,6 +121,40 @@ export async function persistSyncPlan(
     });
   }
 
+  // 1b. Knockout bracket matches (matchNo stays null so they never enter ourMatches /
+  //     reconcileActuals / group scoring). Keyed by externalId. Skips placeholder
+  //     fixtures whose competitors don't resolve to real teams.
+  for (const km of plan.knockoutMatches) {
+    const homeTeamId = teamIdByName.get(km.home);
+    const awayTeamId = teamIdByName.get(km.away);
+    if (homeTeamId == null || awayTeamId == null) continue;
+    const winnerTeamId =
+      km.homeGoals != null && km.awayGoals != null
+        ? km.homeGoals > km.awayGoals
+          ? homeTeamId
+          : km.awayGoals > km.homeGoals
+            ? awayTeamId
+            : null
+        : null;
+    const advancedTeamId = km.advanced ? (teamIdByName.get(km.advanced) ?? null) : null;
+    const data = {
+      stage: km.stage,
+      kickoffUtc: new Date(km.kickoffUtc),
+      homeTeamId,
+      awayTeamId,
+      homeGoals: km.homeGoals,
+      awayGoals: km.awayGoals,
+      status: mapStatus(km.status),
+      winnerTeamId,
+      advancedTeamId,
+    };
+    await tx.match.upsert({
+      where: { externalId: km.externalId },
+      update: data,
+      create: { externalId: km.externalId, matchNo: null, ...data },
+    });
+  }
+
   // 2. Group standings (by teamId).
   for (const s of plan.standings) {
     const teamId = teamIdByName.get(s.team);
