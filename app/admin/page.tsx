@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { splitOverrides } from "@/lib/sync/overrides";
-import { setOverride, clearOverride } from "./actions";
+import { setOverride, clearOverride, publishBroadcast, retractBroadcast } from "./actions";
 import { TIERS } from "@/lib/seed/schema";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +12,10 @@ const BONUS_LABEL: Record<string, string> = {
 };
 
 export default async function AdminPage() {
-  const [overrides, teams] = await Promise.all([
+  const [overrides, teams, broadcast] = await Promise.all([
     prisma.manualOverride.findMany({ orderBy: { id: "asc" } }),
     prisma.team.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    prisma.broadcastMessage.findFirst({ orderBy: { id: "desc" } }),
   ]);
   const { bonus, qualifiers } = splitOverrides(overrides.map((o) => ({ kind: o.kind, key: o.key, value: o.value })));
   const teamNames = teams.map((t) => t.name);
@@ -96,6 +97,44 @@ export default async function AdminPage() {
           </form>
         </div>
       ))}
+
+      <h2>Broadcast</h2>
+      <p className="cmp-note">
+        Shown to every visitor once per device, in a modal headed “From Our Lord and Savior”.
+        Publishing again re-shows it to everyone; Retract removes it everywhere.
+      </p>
+      <div style={{ margin: "10px 0" }}>
+        Current: <code>{broadcast ? broadcast.body : "— none —"}</code>
+        {broadcast && (
+          <form
+            action={async (_fd: FormData) => {
+              "use server";
+              await retractBroadcast();
+            }}
+            style={{ display: "inline", marginLeft: 8 }}
+          >
+            <button type="submit" className="admin-btn ghost">Retract</button>
+          </form>
+        )}
+        <form
+          action={async (fd: FormData) => {
+            "use server";
+            await publishBroadcast(String(fd.get("body") ?? ""));
+          }}
+          style={{ display: "flex", gap: 6, marginTop: 8, alignItems: "flex-start" }}
+        >
+          <textarea
+            name="body"
+            required
+            rows={3}
+            maxLength={2000}
+            placeholder="Words for the flock…"
+            className="admin-field"
+            style={{ flex: 1, resize: "vertical" }}
+          />
+          <button type="submit" className="admin-btn">Publish</button>
+        </form>
+      </div>
     </main>
   );
 }

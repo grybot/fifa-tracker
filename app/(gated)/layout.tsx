@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { getLeaderboard } from "@/lib/db/leaderboard";
 import { getLiveMatchCount } from "@/lib/providers/live";
 import { buildBlurbs, getMastheadFacts } from "@/lib/db/masthead";
+import { getLatestBroadcast } from "@/lib/db/broadcast";
 import { Marquee } from "./_components/Marquee";
 import { Countdown } from "./_components/Countdown";
+import { BroadcastModal } from "./_components/BroadcastModal";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +13,11 @@ export default async function GatedLayout({ children }: { children: ReactNode })
   // The "Live" pill reads the ESPN feed directly so a kickoff shows within ~15s,
   // not whenever the next cron sync persists Match.status. Scores still come from
   // getLeaderboard (persisted). Both run in parallel.
-  const [{ rows, meta }, liveCount, facts] = await Promise.all([
+  const [{ rows, meta }, liveCount, facts, broadcast] = await Promise.all([
     getLeaderboard(),
     getLiveMatchCount(),
     getMastheadFacts(),
+    getLatestBroadcast(),
   ]);
   const leader = rows[0] ?? null;
   const blurbs = buildBlurbs({
@@ -30,6 +33,7 @@ export default async function GatedLayout({ children }: { children: ReactNode })
   return (
     <>
       <Marquee blurbs={blurbs} />
+      <BroadcastModal message={broadcast} />
       <div className="wrap">
         <header className="masthead">
           <div className="badge-row">
