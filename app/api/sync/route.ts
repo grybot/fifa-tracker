@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getProvider } from "@/lib/providers";
 import type { ResultsProvider } from "@/lib/providers/types";
-import { buildSyncPlan } from "@/lib/sync/run";
+import { buildSyncPlan, hasActiveWindow } from "@/lib/sync/run";
 import { loadState, persistSyncPlan } from "@/lib/sync/persist";
 
 export const dynamic = "force-dynamic";
@@ -81,54 +81,43 @@ export async function syncOnce(
   // the next match window.
   const force = new URL(req.url).searchParams.get("force") === "1";
 
-  // --- Skip-when-idle: only when every kicked-off match is already finalized in
-  //     our DB AND the next kickoff is still beyond the lookahead. A match that has
-  //     kicked off but isn't FINISHED here (the "match ended, not synced yet" case)
-  //     keeps us syncing so results get backfilled promptly. ESPN has no quota, so
-  //     we err toward syncing. ---
-  if (!force) {
-    const horizon = new Date(ranAt.getTime() + IDLE_LOOKAHEAD_MIN * 60_000);
-    const pending = await prisma.match.count({
-      where: { kickoffUtc: { lte: horizon }, status: { notIn: ["FINISHED", "VOID"] } },
-    });
-    if (pending === 0) {
-      const run = await prisma.syncRun.create({
-        data: {
-          ranAt,
-          provider: process.env.SPORTS_API_PROVIDER ?? "espn",
-          status: "skipped",
-          engineVersion: ENGINE_VERSION,
-          notes: "idle: all kicked-off matches finalized; next kickoff beyond lookahead",
-        },
-      });
-      return NextResponse.json({ status: "skipped", syncRunId: run.id });
-    }
-  }
-
   // --- Fetch live provider data BEFORE the lock/transaction (network I/O must not
   //     hold a DB transaction open). Provider errors keep last-good scores. ---
   const provider = providerOverride ?? getProvider();
-  let fixtures, standings, scorers;
+
+  // Fetch the schedule first (cheap; ESPN has no quota). The wake decision reads the
+  // PROVIDER's fixtures — including the knockout bracket — so it can't go blind once
+  // our group matches are all finished (they're the only matches seeded in our DB).
+  let fixtures;
   try {
-    [fixtures, standings, scorers] = await Promise.all([
-      provider.getFixtures(),
-      provider.getStandings(),
-      provider.getScorers(),
-    ]);
+    fixtures = await provider.getFixtures();
   } catch (e) {
     const run = await prisma.syncRun.create({
-      data: {
-        ranAt,
-        provider: provider.name,
-        status: "error",
-        engineVersion: ENGINE_VERSION,
-        notes: `provider error: ${(e as Error).message}`.slice(0, 500),
-      },
+      data: { ranAt, provider: provider.name, status: "error", engineVersion: ENGINE_VERSION,
+        notes: `provider error: ${(e as Error).message}`.slice(0, 500) },
     });
-    return NextResponse.json(
-      { status: "error", syncRunId: run.id, error: "provider fetch failed" },
-      { status: 502 },
-    );
+    return NextResponse.json({ status: "error", syncRunId: run.id, error: "provider fetch failed" }, { status: 502 });
+  }
+
+  // Skip the recompute when the schedule is idle: nothing live and no kickoff within the
+  // lookahead. `?force=1` bypasses this.
+  if (!force && !hasActiveWindow(fixtures, ranAt, IDLE_LOOKAHEAD_MIN)) {
+    const run = await prisma.syncRun.create({
+      data: { ranAt, provider: provider.name, status: "skipped", engineVersion: ENGINE_VERSION,
+        notes: "idle: no live or imminent fixture on the provider schedule" },
+    });
+    return NextResponse.json({ status: "skipped", syncRunId: run.id });
+  }
+
+  let standings, scorers;
+  try {
+    [standings, scorers] = await Promise.all([provider.getStandings(), provider.getScorers()]);
+  } catch (e) {
+    const run = await prisma.syncRun.create({
+      data: { ranAt, provider: provider.name, status: "error", engineVersion: ENGINE_VERSION,
+        notes: `provider error: ${(e as Error).message}`.slice(0, 500) },
+    });
+    return NextResponse.json({ status: "error", syncRunId: run.id, error: "provider fetch failed" }, { status: 502 });
   }
 
   // --- Recompute (pure) then persist atomically under a transaction-scoped lock. ---
