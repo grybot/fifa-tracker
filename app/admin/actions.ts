@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { isAdminCookieValid, ADMIN_COOKIE } from "@/lib/admin-auth";
 import { validateOverride } from "@/lib/sync/overrides";
+import { validateBroadcastBody } from "@/lib/broadcast";
 import { syncOnce } from "@/app/api/sync/route";
 
 async function requireAdmin(): Promise<void> {
@@ -47,4 +48,20 @@ export async function clearOverride(kind: string, key: string, value: string): P
   await requireAdmin();
   await prisma.manualOverride.deleteMany({ where: { kind, key, value } });
   await recompute();
+}
+
+/** Publish a commentator broadcast (modal shown once per device). Error string or null. */
+export async function publishBroadcast(body: string): Promise<string | null> {
+  await requireAdmin();
+  const trimmed = body.trim();
+  const err = validateBroadcastBody(trimmed);
+  if (err) return err;
+  await prisma.broadcastMessage.create({ data: { body: trimmed } });
+  return null;
+}
+
+/** Retract the active broadcast — no modal anywhere until the next publish. */
+export async function retractBroadcast(): Promise<void> {
+  await requireAdmin();
+  await prisma.broadcastMessage.deleteMany({});
 }
