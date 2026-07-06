@@ -15,7 +15,7 @@ const STATE: Record<string, FixtureStatus> = { pre: "SCHEDULED", in: "LIVE", pos
 
 // --- Minimal ESPN response shapes (only the fields we read). ---
 type EspnTeam = { displayName: string };
-type EspnCompetitor = { homeAway?: string; score?: string | number; team: EspnTeam };
+type EspnCompetitor = { homeAway?: string; score?: string | number; winner?: boolean; team: EspnTeam };
 type EspnStatusType = { state: string; completed?: boolean };
 type EspnNote = { headline?: string };
 type EspnCompetition = { competitors: EspnCompetitor[]; notes?: EspnNote[] };
@@ -45,6 +45,28 @@ async function fetchJson<T>(url: string): Promise<T> {
   const r = await fetch(url, { headers: { "user-agent": "fifa-tracker" } });
   if (!r.ok) throw new Error(`ESPN ${r.status} ${url}`);
   return r.json() as Promise<T>;
+}
+
+/** The canonical team that progresses from a FINISHED knockout tie. Precedence:
+ *  ESPN's per-competitor `winner` flag → the (already-canonical) penalty advancer →
+ *  the higher regulation/ET score → null (level with no other signal). */
+export function espnAdvancer(input: {
+  finished: boolean;
+  homeName: string; awayName: string;
+  homeScore: number | null; awayScore: number | null;
+  homeWinner?: boolean; awayWinner?: boolean;
+  penaltyAdvancer?: string | null;
+}): string | null {
+  const { finished, homeName, awayName, homeScore, awayScore } = input;
+  if (!finished) return null;
+  if (input.homeWinner === true) return homeName;
+  if (input.awayWinner === true) return awayName;
+  if (input.penaltyAdvancer === homeName || input.penaltyAdvancer === awayName) return input.penaltyAdvancer!;
+  if (homeScore != null && awayScore != null) {
+    if (homeScore > awayScore) return homeName;
+    if (awayScore > homeScore) return awayName;
+  }
+  return null;
 }
 
 function ymd(d: Date): string {
@@ -93,6 +115,19 @@ export class EspnProvider implements ResultsProvider {
         if (!homeName || !awayName) continue;
         const st = e.status.type;
         const hasScore = st.completed === true || st.state === "in";
+        const finished = st.completed === true || st.state === "post";
+        // Penalty note e.g. "Paraguay advance 4-3 on penalties" — take the leading name.
+        const penNote = (c.notes ?? []).map((n) => n.headline ?? "").find((h) => / advance .*penalt/i.test(h));
+        const penName = penNote ? /^(.*?)\s+advance\b/i.exec(penNote.trim())?.[1]?.trim() : null;
+        const penaltyAdvancer = penName ? tryEspnTeamToCanonical(penName) : null;
+        const advanced = espnAdvancer({
+          finished,
+          homeName, awayName,
+          homeScore: hasScore ? Number(home.score) : null,
+          awayScore: hasScore ? Number(away.score) : null,
+          homeWinner: home.winner, awayWinner: away.winner,
+          penaltyAdvancer,
+        });
         byId.set(String(e.id), {
           externalId: String(e.id),
           dateUtc: e.date,
@@ -102,6 +137,7 @@ export class EspnProvider implements ResultsProvider {
           homeGoals: hasScore ? Number(home.score) : null,
           awayGoals: hasScore ? Number(away.score) : null,
           round: e.season?.slug ?? c.notes?.[0]?.headline ?? e.league?.round ?? "",
+          advanced,
         });
       }
     }
