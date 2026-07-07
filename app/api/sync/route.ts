@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getProvider } from "@/lib/providers";
 import type { ResultsProvider } from "@/lib/providers/types";
-import { buildSyncPlan, hasActiveWindow } from "@/lib/sync/run";
+import { buildSyncPlan, hasActiveWindow, hasUnsettledResults } from "@/lib/sync/run";
 import { loadState, persistSyncPlan } from "@/lib/sync/persist";
 
 export const dynamic = "force-dynamic";
@@ -99,14 +99,23 @@ export async function syncOnce(
     return NextResponse.json({ status: "error", syncRunId: run.id, error: "provider fetch failed" }, { status: 502 });
   }
 
-  // Skip the recompute when the schedule is idle: nothing live and no kickoff within the
-  // lookahead. `?force=1` bypasses this.
+  // Skip the recompute only when the schedule is idle AND the DB already agrees with the
+  // provider. Checking persisted results too means the sync that must record a just-
+  // finished match (the tail of a knockout cluster, with the next kickoff hours out) is
+  // never skipped — the forward-only window used to race the final whistle. The persisted
+  // read runs only on an otherwise-idle tick, so active windows keep their single fetch.
+  // `?force=1` bypasses this.
   if (!force && !hasActiveWindow(fixtures, ranAt, IDLE_LOOKAHEAD_MIN)) {
-    const run = await prisma.syncRun.create({
-      data: { ranAt, provider: provider.name, status: "skipped", engineVersion: ENGINE_VERSION,
-        notes: "idle: no live or imminent fixture on the provider schedule" },
+    const persisted = await prisma.match.findMany({
+      select: { externalId: true, status: true, homeGoals: true, awayGoals: true },
     });
-    return NextResponse.json({ status: "skipped", syncRunId: run.id });
+    if (!hasUnsettledResults(fixtures, persisted)) {
+      const run = await prisma.syncRun.create({
+        data: { ranAt, provider: provider.name, status: "skipped", engineVersion: ENGINE_VERSION,
+          notes: "idle: provider matches persisted; no live or imminent fixture" },
+      });
+      return NextResponse.json({ status: "skipped", syncRunId: run.id });
+    }
   }
 
   let standings, scorers;
