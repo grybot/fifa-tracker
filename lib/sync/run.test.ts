@@ -237,3 +237,37 @@ describe("deriveBonusActual with manual overrides", () => {
     expect(out.topScorer).toBe("auto scorer");
   });
 });
+
+import { hasUnsettledResults } from "./run";
+
+describe("hasUnsettledResults", () => {
+  const persisted = (over: Partial<{ externalId: string | null; status: string; homeGoals: number | null; awayGoals: number | null }> = {}) =>
+    ({ externalId: "e1", status: "FINISHED", homeGoals: 1, awayGoals: 0, ...over });
+
+  it("is false when every fixture matches its persisted row", () => {
+    expect(hasUnsettledResults([fx({ externalId: "e1", status: "FINISHED", homeGoals: 1, awayGoals: 0 })], [persisted()])).toBe(false);
+  });
+  it("is true when a fixture finished but the DB still has it LIVE", () => {
+    expect(hasUnsettledResults(
+      [fx({ externalId: "e1", status: "FINISHED", homeGoals: 1, awayGoals: 4 })],
+      [persisted({ status: "LIVE", homeGoals: 1, awayGoals: 3 })],
+    )).toBe(true);
+  });
+  it("is true when the score differs at equal status", () => {
+    expect(hasUnsettledResults(
+      [fx({ externalId: "e1", status: "LIVE", homeGoals: 2, awayGoals: 0 })],
+      [persisted({ status: "LIVE", homeGoals: 1, awayGoals: 0 })],
+    )).toBe(true);
+  });
+  it("is true for a LIVE/FINISHED fixture with no persisted row, false for a SCHEDULED one", () => {
+    expect(hasUnsettledResults([fx({ externalId: "new", status: "FINISHED" })], [])).toBe(true);
+    expect(hasUnsettledResults([fx({ externalId: "new", status: "LIVE" })], [])).toBe(true);
+    expect(hasUnsettledResults([fx({ externalId: "new", status: "SCHEDULED", homeGoals: null, awayGoals: null })], [])).toBe(false);
+  });
+  it("ignores persisted rows with a null externalId (never a false negative)", () => {
+    expect(hasUnsettledResults(
+      [fx({ externalId: "x", status: "SCHEDULED", homeGoals: null, awayGoals: null })],
+      [persisted({ externalId: null })],
+    )).toBe(false);
+  });
+});

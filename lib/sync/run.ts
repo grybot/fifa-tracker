@@ -144,6 +144,29 @@ export function hasActiveWindow(fixtures: ProviderFixture[], now: Date, lookahea
   );
 }
 
+export type PersistedResult = {
+  externalId: string | null;
+  status: string;
+  homeGoals: number | null;
+  awayGoals: number | null;
+};
+
+/** True when the provider reports a result the DB hasn't captured yet: a persisted
+ *  match (keyed by externalId) whose status or score differs from the provider
+ *  fixture, or a LIVE/FINISHED fixture with no persisted row at all. Lets the
+ *  idle-skip fire only when provider and DB already agree — so the sync that must
+ *  record a just-finished match (the tail of a knockout cluster, next kickoff hours
+ *  out) is never skipped, and once captured, idle ticks return to skipping. */
+export function hasUnsettledResults(fixtures: ProviderFixture[], persisted: PersistedResult[]): boolean {
+  const byId = new Map<string, PersistedResult>();
+  for (const p of persisted) if (p.externalId != null) byId.set(p.externalId, p);
+  return fixtures.some((f) => {
+    const p = byId.get(f.externalId);
+    if (!p) return f.status === "LIVE" || f.status === "FINISHED";
+    return p.status !== f.status || p.homeGoals !== f.homeGoals || p.awayGoals !== f.awayGoals;
+  });
+}
+
 /** Hybrid knockout qualifiers per tier.
  *
  *  AUTO (conservative — never marks a team that hasn't demonstrably advanced, so it
